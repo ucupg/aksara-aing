@@ -30,6 +30,7 @@ let catFilter = "Semua", searchTerm = "", editingId = null, uploadedMedia = { ur
 let currentPost = null, replyTarget = null, unsubComments = null;
 let initialPosts = false, initialComments = false, openMenuId = null;
 let collapsedChapters = JSON.parse(localStorage.getItem("aa-collapsed") || "{}");
+let guideDocMeta = { fileName: "", extractedText: "" };
 
 const toast = (msg) => {
   const el = document.getElementById("toast");
@@ -41,14 +42,21 @@ const toast = (msg) => {
 
 const normIg = (val) => (val || "").trim().replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
 
-const buildWaMessage = ({ name = "", ig = "", cat = "Puisi", title = "", note = "" } = {}) => [
-  "Halo Redaksi Aksara-Aing, saya mengajukan karya:",
-  `Nama/Pena: ${name || "-"}`,
-  `Instagram: ${ig ? `@${normIg(ig)}` : "-"}`,
-  `Kategori: ${cat}`,
-  `Judul: ${title || "-"}`,
-  `Catatan/Naskah: ${note || "-"}`
-].join("\n");
+const buildWaMessage = ({ name = "", ig = "", cat = "Puisi", title = "", note = "", docName = "" } = {}) => {
+  const cleanNote = (note || "").trim();
+  const excerpt = cleanNote.length > 900 ? cleanNote.slice(0, 900) + "..." : cleanNote;
+  return [
+    "*PENGAJUAN KARYA — AKSARA-AING*",
+    `• Nama/Pena: ${name || "-"}`,
+    `• Instagram: ${ig ? `@${normIg(ig)}` : "-"}`,
+    `• Kategori: ${cat}`,
+    `• Judul: ${title || "-"}`,
+    `• File Word: ${docName || "Ditulis langsung"}`,
+    "",
+    "*Naskah / Catatan:*",
+    excerpt || "-"
+  ].join("\n");
+};
 
 const moods = ["auto", "morning", "noon", "dusk", "night"];
 const moodNames = { morning: "Pagi", noon: "Siang", dusk: "Senja", night: "Malam" };
@@ -67,33 +75,20 @@ document.getElementById("btn-mood").onclick = () => {
   applyMood();
 };
 
-const setPaneMode = (mode) => {
-  const tocEl = document.getElementById("toc-list");
-  const barEl = document.getElementById("toc-bar");
-  const paneEl = document.getElementById("book-pane");
-  const gridEl = document.getElementById("book-grid");
-
-  paneEl.classList.remove("hidden");
-  gridEl.classList.remove("has-spread", "full-view");
-
-  if (mode === "standalone") {
-    tocEl.classList.add("hidden");
-    barEl.classList.add("hidden");
-    gridEl.classList.add("full-view");
-    document.getElementById("reader-actions").classList.add("hidden");
-  } else {
-    tocEl.classList.remove("hidden");
-    barEl.classList.remove("hidden");
-    gridEl.classList.add("has-spread");
-    document.getElementById("reader-actions").classList.remove("hidden");
-  }
+const setStandaloneView = (pageKey) => {
+  closeCommentDrawer();
+  currentPost = null;
+  history.pushState({ page: pageKey }, "", `?page=${pageKey}`);
+  document.getElementById("toc-list").classList.add("hidden");
+  document.getElementById("toc-bar").classList.add("hidden");
+  document.getElementById("book-pane").classList.remove("hidden");
+  document.getElementById("reader-actions").classList.add("hidden");
   document.getElementById("reader-menu-wrap").classList.add("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
 const showPreface = () => {
-  currentPost = null;
-  history.replaceState(null, "", "?page=prakata");
-  setPaneMode("standalone");
+  setStandaloneView("prakata");
   document.getElementById("book-spread").innerHTML = `
     <div class="editorial-box">
       <div class="eyebrow">Prakata</div>
@@ -108,14 +103,13 @@ const showPreface = () => {
 document.getElementById("btn-preface").onclick = showPreface;
 
 const showGuidePage = () => {
-  currentPost = null;
-  history.replaceState(null, "", "?page=panduan");
-  setPaneMode("standalone");
+  guideDocMeta = { fileName: "", extractedText: "" };
+  setStandaloneView("panduan");
   document.getElementById("book-spread").innerHTML = `
     <div class="editorial-box">
       <div class="eyebrow">Redaksi</div>
       <h2 class="book-title">Panduan Penerbitan</h2>
-      <p class="sub" style="margin-top:0;">Ketentuan pengiriman naskah dan pengajuan ke redaksi.</p>
+      <p class="sub" style="margin-top:0;">Unggah berkas Word (.doc/.docx) atau tulis naskah langsung di bawah. PDF tidak didukung.</p>
 
       <div class="guide-steps">
         <div class="guide-card">
@@ -127,8 +121,8 @@ const showGuidePage = () => {
           <p>Batas ${CHAPTER_QUOTA} sub-bab per bab.</p>
         </div>
         <div class="guide-card">
-          <strong>Kurasi</strong>
-          <p>Redaksi meninjau kelayakan naskah sebelum terbit.</p>
+          <strong>Format Naskah</strong>
+          <p>Hanya Word (.doc/.docx) atau penulisan langsung.</p>
         </div>
       </div>
 
@@ -145,23 +139,68 @@ const showGuidePage = () => {
         </select>
         <input id="g-title" type="text" placeholder="Judul karya">
       </div>
-      <textarea id="g-note" style="min-height:96px;" placeholder="Catatan atau isi singkat naskah..."></textarea>
+
+      <div class="doc-drop">
+        <input id="g-doc-file" type="file" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="margin-bottom:0;">
+        <div id="g-doc-status" class="doc-hint">Opsional: pilih file Word (.doc / .docx) untuk mengisi naskah otomatis.</div>
+      </div>
+
+      <textarea id="g-note" style="min-height:170px;" placeholder="Tulis naskah secara langsung atau periksa hasil ekstrak Word di sini..."></textarea>
 
       <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
         <button id="g-wa-btn" type="button" class="accent">Kirim ke WA Redaksi</button>
         <button id="g-copy-btn" type="button">Salin Format</button>
-        <button id="g-dl-btn" type="button">Unduh Catatan (.txt)</button>
+        <button id="g-dl-btn" type="button">Unduh Naskah (.txt)</button>
       </div>
     </div>
   `;
 
   const fields = ["g-name", "g-ig", "g-cat", "g-title", "g-note"].map(id => document.getElementById(id));
+  const docInput = document.getElementById("g-doc-file");
+  const docStatus = document.getElementById("g-doc-status");
+
+  docInput.onchange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".pdf") || file.type === "application/pdf") {
+      docInput.value = "";
+      guideDocMeta = { fileName: "", extractedText: "" };
+      docStatus.className = "doc-err";
+      docStatus.textContent = "PDF tidak didukung. Gunakan file Word (.doc / .docx) atau tulis langsung.";
+      return;
+    }
+    if (!lower.endsWith(".docx") && !lower.endsWith(".doc")) {
+      docInput.value = "";
+      docStatus.className = "doc-err";
+      docStatus.textContent = "Format harus .doc atau .docx.";
+      return;
+    }
+    guideDocMeta.fileName = file.name;
+    docStatus.className = "doc-hint";
+    if (lower.endsWith(".docx") && window.mammoth?.extractRawText) {
+      try {
+        const buf = await file.arrayBuffer();
+        const res = await window.mammoth.extractRawText({ arrayBuffer: buf });
+        const text = (res.value || "").trim();
+        guideDocMeta.extractedText = text;
+        if (text) fields[4].value = text;
+        docStatus.textContent = `Terbaca: ${file.name}`;
+      } catch {
+        docStatus.textContent = `Terpilih: ${file.name} (lampirkan berkas di chat WA).`;
+      }
+    } else {
+      docStatus.textContent = `Terpilih: ${file.name} (lampirkan berkas di chat WA).`;
+    }
+  };
+
   const getMsg = () => buildWaMessage({
     name: fields[0].value.trim(),
     ig: fields[1].value.trim(),
     cat: fields[2].value,
     title: fields[3].value.trim(),
-    note: fields[4].value.trim()
+    note: fields[4].value.trim(),
+    docName: guideDocMeta.fileName
   });
 
   document.getElementById("g-wa-btn").onclick = () => {
@@ -169,16 +208,14 @@ const showGuidePage = () => {
     const win = window.open(url, "_blank", "noopener,noreferrer");
     if (!win) location.href = url;
   };
-
   document.getElementById("g-copy-btn").onclick = () => {
     navigator.clipboard?.writeText(getMsg());
     toast("Format disalin.");
   };
-
   document.getElementById("g-dl-btn").onclick = () => {
     const blob = new Blob([getMsg()], { type: "text/plain;charset=utf-8" });
-    dlBlob(blob, "pengajuan-aksara-aing.txt");
-    toast("Catatan diunduh.");
+    dlBlob(blob, "naskah-aksara-aing.txt");
+    toast("Naskah diunduh.");
   };
 };
 document.getElementById("btn-guide").onclick = showGuidePage;
@@ -244,7 +281,6 @@ onSnapshot(doc(db, "meta", "auth"), (snap) => {
 const loginPanel = document.getElementById("login-panel");
 const editorPanel = document.getElementById("editor-panel");
 const openLogin = () => { loginPanel.classList.remove("hidden"); loginPanel.scrollIntoView({ behavior: "smooth" }); };
-document.getElementById("btn-login-open").onclick = openLogin;
 
 let taps = 0, tapTimer = null;
 document.getElementById("brand-title").onclick = () => {
@@ -277,7 +313,6 @@ onAuthStateChanged(auth, (u) => {
   user = u;
   editorPanel.classList.toggle("hidden", !u);
   document.getElementById("btn-logout").classList.toggle("hidden", !u);
-  document.getElementById("btn-login-open").classList.toggle("hidden", !!u);
   document.getElementById("tab-review").classList.toggle("hidden", !u);
   if (!u && catFilter === "Tinjauan") catFilter = "Semua";
   renderTOC(); syncReaderMenu();
@@ -379,14 +414,23 @@ onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) 
   renderTOC();
   if (!initialPosts) {
     initialPosts = true;
-    const params = new URLSearchParams(location.search);
-    const page = params.get("page");
-    if (page === "panduan") { showGuidePage(); return; }
-    if (page === "prakata") { showPreface(); return; }
-    const qId = params.get("id");
-    const found = posts.find(p => p.id === qId && (user || (p.status || "published") === "published"));
-    if (found) openBook(found);
+    syncFromUrl();
   }
+});
+
+function syncFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const page = params.get("page");
+  if (page === "panduan") { showGuidePage(); return; }
+  if (page === "prakata") { showPreface(); return; }
+  const qId = params.get("id");
+  const found = posts.find(p => p.id === qId && (user || (p.status || "published") === "published"));
+  if (found) openBook(found);
+  else backToTOC(false);
+}
+window.addEventListener("popstate", () => {
+  if (!posts.length) return;
+  syncFromUrl();
 });
 
 function buildChapters(items) {
@@ -409,7 +453,7 @@ function renderTOC() {
     const st = p.status || "published";
     if (catFilter === "Tinjauan") return !!user && st === "review";
     if (!user && st !== "published") return false;
-    const okCat = catFilter === "Semua" ? true : catFilter === "Pita" ? bm.includes(p.id) : p.category === catFilter;
+    const okCat = catFilter === "Semua" ? true : catFilter === "Penanda" ? bm.includes(p.id) : p.category === catFilter;
     const okSearch = !searchTerm
       || (p.title || "").toLowerCase().includes(searchTerm)
       || (p.author || "").toLowerCase().includes(searchTerm)
@@ -429,7 +473,7 @@ function renderTOC() {
 
   const list = document.getElementById("toc-list");
   if (!chapters.length) {
-    list.innerHTML = `<div class="editorial-box"><blockquote>Belum ada karya pada kategori ini.</blockquote></div>`;
+    list.innerHTML = `<div class="editorial-box"><blockquote>Belum ada karya pada bagian ini.</blockquote></div>`;
     return;
   }
 
@@ -563,12 +607,49 @@ function syncReaderMenu() {
   };
 }
 
+const drawerEl = document.getElementById("comment-drawer");
+const openCommentDrawer = () => {
+  if (!currentPost) return;
+  document.getElementById("drawer-post-title").textContent = currentPost.title || "Tanpa Judul";
+  drawerEl.classList.remove("hidden");
+  drawerEl.setAttribute("aria-hidden", "false");
+};
+const closeCommentDrawer = () => {
+  drawerEl.classList.add("hidden");
+  drawerEl.setAttribute("aria-hidden", "true");
+  replyTarget = null;
+  document.getElementById("reply-bar").classList.add("hidden");
+};
+document.getElementById("btn-open-comments").onclick = openCommentDrawer;
+document.getElementById("btn-close-drawer").onclick = closeCommentDrawer;
+drawerEl.onclick = (e) => { if (e.target === drawerEl) closeCommentDrawer(); };
+document.getElementById("cancel-reply").onclick = () => { replyTarget = null; document.getElementById("reply-bar").classList.add("hidden"); };
+
+document.getElementById("c-send").onclick = async () => {
+  if (!currentPost) return;
+  const name = document.getElementById("c-name").value.trim();
+  const text = document.getElementById("c-text").value.trim();
+  if (!name || !text) return toast("Isi nama dan komentar.");
+  await addDoc(collection(db, "posts", currentPost.id, "comments"), {
+    name, text, parentId: replyTarget?.id || null, replyTo: replyTarget?.name || "",
+    isAuthor: !!user, createdAt: serverTimestamp()
+  });
+  document.getElementById("c-text").value = "";
+  replyTarget = null; document.getElementById("reply-bar").classList.add("hidden");
+};
+
 async function openBook(post) {
+  closeCommentDrawer();
   currentPost = post; replyTarget = null; initialComments = false;
   localStorage.setItem("aa-last-post", post.id);
-  history.replaceState(null, "", `?id=${post.id}`);
-  setPaneMode("spread");
+  history.pushState({ id: post.id }, "", `?id=${post.id}`);
+
+  document.getElementById("toc-list").classList.add("hidden");
+  document.getElementById("toc-bar").classList.add("hidden");
+  document.getElementById("book-pane").classList.remove("hidden");
+  document.getElementById("reader-actions").classList.remove("hidden");
   syncReaderMenu();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 
   const seenKey = "aa-seen-" + post.id;
   if (!sessionStorage.getItem(seenKey)) {
@@ -579,7 +660,7 @@ async function openBook(post) {
   const bmBtn = document.getElementById("btn-bookmark");
   const syncBM = () => {
     const saved = getBM().includes(post.id);
-    bmBtn.textContent = saved ? "★ Tersimpan" : "Pita ★";
+    bmBtn.textContent = saved ? "★ Ditandai" : "Tandai";
     bmBtn.classList.toggle("primary", saved);
   };
   syncBM();
@@ -609,7 +690,7 @@ async function openBook(post) {
     <div class="byline">
       <span>Oleh <strong>${esc(post.author || "Anonim")}</strong></span>
       ${ig ? `<a class="ig-link" href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">@${esc(ig)}</a>` : ""}
-      <span>• ${timeAgo(post.createdAt)} • 👁 ${post.views || 0} • 💬 <span id="c-count">0</span> • ↗ <span id="s-count">${post.shares || 0}</span></span>
+      <span>• ${timeAgo(post.createdAt)} • 👁 ${post.views || 0} • ↗ <span id="s-count">${post.shares || 0}</span></span>
     </div>
     ${mediaHtml}
     <div class="book-body">${esc(post.content)}</div>
@@ -621,36 +702,14 @@ async function openBook(post) {
       <button id="prev-chap" ${prev ? "" : "disabled"}>← Sebelumnya</button>
       <button id="next-chap" ${next ? "" : "disabled"}>Berikutnya →</button>
     </div>
-    <div class="thread">
-      <h3 style="margin-top:0;">${post.category === "Diskusi" ? "Jawaban Diskusi" : "Komentar"}</h3>
-      <div id="reply-bar" class="hidden" style="background:var(--accent-soft); padding:8px 12px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between;">
-        <span id="reply-txt"></span><button id="cancel-reply" class="ghost">Batal</button>
-      </div>
-      <input id="c-name" type="text" placeholder="Nama" autocomplete="off">
-      <textarea id="c-text" style="min-height:80px;" placeholder="Tulis tanggapan..." autocomplete="off"></textarea>
-      <button id="c-send" class="primary" style="width:100%;">Kirim</button>
-      <div id="c-tree" style="margin-top:16px;"></div>
-    </div>
   `;
 
   document.getElementById("margin-input").oninput = (e) => localStorage.setItem(noteKey, e.target.value);
   if (prev) document.getElementById("prev-chap").onclick = () => openBook(prev);
   if (next) document.getElementById("next-chap").onclick = () => openBook(next);
   document.getElementById("btn-share").onclick = () => openShare(post);
-  document.getElementById("cancel-reply").onclick = () => { replyTarget = null; document.getElementById("reply-bar").classList.add("hidden"); };
 
-  document.getElementById("c-send").onclick = async () => {
-    const name = document.getElementById("c-name").value.trim();
-    const text = document.getElementById("c-text").value.trim();
-    if (!name || !text) return toast("Isi nama dan tanggapan.");
-    await addDoc(collection(db, "posts", post.id, "comments"), {
-      name, text, parentId: replyTarget?.id || null, replyTo: replyTarget?.name || "",
-      isAuthor: !!user, createdAt: serverTimestamp()
-    });
-    document.getElementById("c-name").value = ""; document.getElementById("c-text").value = "";
-    replyTarget = null; document.getElementById("reply-bar").classList.add("hidden");
-  };
-
+  document.getElementById("toolbar-c-count").textContent = "0";
   if (unsubComments) unsubComments();
   unsubComments = onSnapshot(query(collection(db, "posts", post.id, "comments"), orderBy("createdAt", "asc")), (snap) => {
     if (initialComments) {
@@ -663,7 +722,7 @@ async function openBook(post) {
     }
     initialComments = true;
     comments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    const cc = document.getElementById("c-count"); if (cc) cc.textContent = comments.length;
+    document.getElementById("toolbar-c-count").textContent = String(comments.length);
     renderComments();
   });
 }
@@ -674,7 +733,7 @@ function renderComments() {
   const draw = (c) => `
     <div class="comment">
       <div style="font-size:0.8rem;"><strong>${esc(c.name)}</strong>${c.isAuthor ? `<span class="pill">Redaksi</span>` : ""} <span style="color:var(--muted);">${timeAgo(c.createdAt)}</span></div>
-      <p style="margin:6px 0; white-space:pre-wrap;">${c.replyTo ? `<span class="mention">@${esc(c.replyTo)}</span> ` : ""}${esc(c.text)}</p>
+      <p style="margin:6px 0; white-space:pre-wrap; font-size:0.88rem;">${c.replyTo ? `<span class="mention">@${esc(c.replyTo)}</span> ` : ""}${esc(c.text)}</p>
       <button class="ghost r-btn" data-id="${c.id}" data-name="${esc(c.name)}">Balas</button>
       ${user ? `<button class="ghost d-btn" data-id="${c.id}" style="color:#b91c1c;">Hapus</button>` : ""}
       ${(map[c.id] || []).length ? `<div class="replies">${map[c.id].map(draw).join("")}</div>` : ""}
@@ -785,16 +844,18 @@ function toRoman(n) {
   return out || "I";
 }
 
-function backToTOC() {
+function backToTOC(updateUrl = true) {
+  closeCommentDrawer();
   if (unsubComments) { unsubComments(); unsubComments = null; }
-  currentPost = null; history.replaceState(null, "", location.pathname);
+  currentPost = null;
+  if (updateUrl) history.pushState({}, "", location.pathname);
   document.getElementById("book-pane").classList.add("hidden");
   document.getElementById("toc-list").classList.remove("hidden");
   document.getElementById("toc-bar").classList.remove("hidden");
-  document.getElementById("book-grid").classList.remove("has-spread", "full-view");
-  syncReaderMenu(); renderTOC();
+  syncReaderMenu();
+  renderTOC();
 }
-document.getElementById("btn-back").onclick = backToTOC;
+document.getElementById("btn-back").onclick = () => backToTOC(true);
 
 function timeAgo(ts) {
   const ms = ts?.toMillis ? ts.toMillis() : (typeof ts === "number" ? ts : Date.now());
