@@ -8,6 +8,7 @@ import {
 const RESET_EMAIL = "chananepharaim05@gmail.com";
 const WA_NUMBER = "6285723060572";
 const CHAPTER_QUOTA = 4;
+const MAX_PDF_MB = 10;
 const CLOUDINARY_CLOUD = "";
 const CLOUDINARY_PRESET = "";
 
@@ -25,35 +26,42 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-let user = null, posts = [], flatList = [], comments = [];
+let user = null, authReady = false, posts = [], flatList = [], comments = [];
 let catFilter = "Semua", searchTerm = "", editingId = null, uploadedMedia = { url: "", type: "" };
 let currentPost = null, replyTarget = null, unsubComments = null;
 let initialPosts = false, initialComments = false, openMenuId = null;
 let collapsedChapters = JSON.parse(localStorage.getItem("aa-collapsed") || "{}");
-let guideDocMeta = { fileName: "", extractedText: "" };
+let guidePdfMeta = { name: "", sizeKb: 0 };
 
 const toast = (msg) => {
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.add("hidden"), 2400);
+  toast._t = setTimeout(() => el.classList.add("hidden"), 2500);
 };
 
 const normIg = (val) => (val || "").trim().replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
 
-const buildWaMessage = ({ name = "", ig = "", cat = "Puisi", title = "", note = "", docName = "" } = {}) => {
+const getTimeGreeting = (hour = new Date().getHours()) => {
+  if (hour >= 4 && hour < 11) return "Selamat pagi";
+  if (hour >= 11 && hour < 15) return "Selamat siang";
+  if (hour >= 15 && hour < 19) return "Selamat sore";
+  return "Selamat malam";
+};
+
+const buildWaMessage = ({ name = "", ig = "", cat = "Puisi", title = "", note = "", pdfName = "" } = {}) => {
   const cleanNote = (note || "").trim();
-  const excerpt = cleanNote.length > 900 ? cleanNote.slice(0, 900) + "..." : cleanNote;
+  const excerpt = cleanNote.length > 750 ? cleanNote.slice(0, 750) + "..." : cleanNote;
   return [
     "*PENGAJUAN KARYA — AKSARA-AING*",
     `• Nama/Pena: ${name || "-"}`,
     `• Instagram: ${ig ? `@${normIg(ig)}` : "-"}`,
     `• Kategori: ${cat}`,
     `• Judul: ${title || "-"}`,
-    `• File Word: ${docName || "Ditulis langsung"}`,
+    `• Berkas PDF: ${pdfName || "Belum dipilih (lampirkan di chat WA)"}`,
     "",
-    "*Naskah / Catatan:*",
+    "*Catatan / Naskah Singkat:*",
     excerpt || "-"
   ].join("\n");
 };
@@ -66,9 +74,12 @@ const applyMood = () => {
   const autoMood = h >= 5 && h < 10 ? "morning" : h < 15 ? "noon" : h < 18 ? "dusk" : "night";
   const active = moodMode === "auto" ? autoMood : moodMode;
   document.documentElement.setAttribute("data-mood", active);
+  document.getElementById("greeting-label").textContent = `${getTimeGreeting(h)} • Aksara-Aing`;
   document.getElementById("mood-label").textContent = `Imprint Karya Tunggal • ${moodNames[active]}`;
 };
 applyMood();
+setInterval(applyMood, 60000);
+
 document.getElementById("btn-mood").onclick = () => {
   moodMode = moods[(moods.indexOf(moodMode) + 1) % moods.length];
   localStorage.setItem("aa-mood", moodMode);
@@ -103,13 +114,13 @@ const showPreface = () => {
 document.getElementById("btn-preface").onclick = showPreface;
 
 const showGuidePage = () => {
-  guideDocMeta = { fileName: "", extractedText: "" };
+  guidePdfMeta = { name: "", sizeKb: 0 };
   setStandaloneView("panduan");
   document.getElementById("book-spread").innerHTML = `
     <div class="editorial-box">
       <div class="eyebrow">Redaksi</div>
       <h2 class="book-title">Panduan Penerbitan</h2>
-      <p class="sub" style="margin-top:0;">Unggah berkas Word (.doc/.docx) atau tulis naskah langsung di bawah. PDF tidak didukung.</p>
+      <p class="sub" style="margin-top:0;">Unggah berkas PDF (maks. ${MAX_PDF_MB} MB) atau tulis catatan naskah di bawah. Word tidak didukung.</p>
 
       <div class="guide-steps">
         <div class="guide-card">
@@ -121,8 +132,8 @@ const showGuidePage = () => {
           <p>Batas ${CHAPTER_QUOTA} sub-bab per bab.</p>
         </div>
         <div class="guide-card">
-          <strong>Format Naskah</strong>
-          <p>Hanya Word (.doc/.docx) atau penulisan langsung.</p>
+          <strong>Format Berkas</strong>
+          <p>Hanya PDF. Setelah WA terbuka, lampirkan file PDF-nya di chat.</p>
         </div>
       </div>
 
@@ -141,57 +152,47 @@ const showGuidePage = () => {
       </div>
 
       <div class="doc-drop">
-        <input id="g-doc-file" type="file" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="margin-bottom:0;">
-        <div id="g-doc-status" class="doc-hint">Opsional: pilih file Word (.doc / .docx) untuk mengisi naskah otomatis.</div>
+        <input id="g-pdf-file" type="file" accept=".pdf,application/pdf" style="margin-bottom:0;">
+        <div id="g-pdf-status" class="doc-hint">Pilih berkas PDF (Word .doc/.docx ditolak).</div>
       </div>
 
-      <textarea id="g-note" style="min-height:170px;" placeholder="Tulis naskah secara langsung atau periksa hasil ekstrak Word di sini..."></textarea>
+      <textarea id="g-note" style="min-height:140px;" placeholder="Catatan singkat, sinopsis, atau naskah untuk redaksi..."></textarea>
 
       <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
         <button id="g-wa-btn" type="button" class="accent">Kirim ke WA Redaksi</button>
         <button id="g-copy-btn" type="button">Salin Format</button>
-        <button id="g-dl-btn" type="button">Unduh Naskah (.txt)</button>
+        <button id="g-dl-btn" type="button">Unduh Ringkasan (.txt)</button>
       </div>
     </div>
   `;
 
   const fields = ["g-name", "g-ig", "g-cat", "g-title", "g-note"].map(id => document.getElementById(id));
-  const docInput = document.getElementById("g-doc-file");
-  const docStatus = document.getElementById("g-doc-status");
+  const pdfInput = document.getElementById("g-pdf-file");
+  const pdfStatus = document.getElementById("g-pdf-status");
 
-  docInput.onchange = async (e) => {
+  pdfInput.onchange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const lower = file.name.toLowerCase();
-    if (lower.endsWith(".pdf") || file.type === "application/pdf") {
-      docInput.value = "";
-      guideDocMeta = { fileName: "", extractedText: "" };
-      docStatus.className = "doc-err";
-      docStatus.textContent = "PDF tidak didukung. Gunakan file Word (.doc / .docx) atau tulis langsung.";
+    const isPdf = lower.endsWith(".pdf") || file.type === "application/pdf";
+    if (!isPdf) {
+      pdfInput.value = "";
+      guidePdfMeta = { name: "", sizeKb: 0 };
+      pdfStatus.className = "doc-err";
+      pdfStatus.textContent = "Hanya PDF yang didukung. File Word (.doc/.docx) atau format lain ditolak.";
       return;
     }
-    if (!lower.endsWith(".docx") && !lower.endsWith(".doc")) {
-      docInput.value = "";
-      docStatus.className = "doc-err";
-      docStatus.textContent = "Format harus .doc atau .docx.";
+    const sizeKb = Math.round(file.size / 1024);
+    if (file.size > MAX_PDF_MB * 1024 * 1024) {
+      pdfInput.value = "";
+      guidePdfMeta = { name: "", sizeKb: 0 };
+      pdfStatus.className = "doc-err";
+      pdfStatus.textContent = `Ukuran PDF melebihi batas ${MAX_PDF_MB} MB.`;
       return;
     }
-    guideDocMeta.fileName = file.name;
-    docStatus.className = "doc-hint";
-    if (lower.endsWith(".docx") && window.mammoth?.extractRawText) {
-      try {
-        const buf = await file.arrayBuffer();
-        const res = await window.mammoth.extractRawText({ arrayBuffer: buf });
-        const text = (res.value || "").trim();
-        guideDocMeta.extractedText = text;
-        if (text) fields[4].value = text;
-        docStatus.textContent = `Terbaca: ${file.name}`;
-      } catch {
-        docStatus.textContent = `Terpilih: ${file.name} (lampirkan berkas di chat WA).`;
-      }
-    } else {
-      docStatus.textContent = `Terpilih: ${file.name} (lampirkan berkas di chat WA).`;
-    }
+    guidePdfMeta = { name: file.name, sizeKb };
+    pdfStatus.className = "doc-ok";
+    pdfStatus.textContent = `PDF siap: ${file.name} (${sizeKb} KB) — lampirkan file ini setelah chat WA terbuka.`;
   };
 
   const getMsg = () => buildWaMessage({
@@ -200,13 +201,14 @@ const showGuidePage = () => {
     cat: fields[2].value,
     title: fields[3].value.trim(),
     note: fields[4].value.trim(),
-    docName: guideDocMeta.fileName
+    pdfName: guidePdfMeta.name ? `${guidePdfMeta.name} (${guidePdfMeta.sizeKb} KB)` : ""
   });
 
   document.getElementById("g-wa-btn").onclick = () => {
     const url = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(getMsg())}`;
     const win = window.open(url, "_blank", "noopener,noreferrer");
     if (!win) location.href = url;
+    if (guidePdfMeta.name) toast(`Lampirkan "${guidePdfMeta.name}" di chat WA.`);
   };
   document.getElementById("g-copy-btn").onclick = () => {
     navigator.clipboard?.writeText(getMsg());
@@ -214,8 +216,8 @@ const showGuidePage = () => {
   };
   document.getElementById("g-dl-btn").onclick = () => {
     const blob = new Blob([getMsg()], { type: "text/plain;charset=utf-8" });
-    dlBlob(blob, "naskah-aksara-aing.txt");
-    toast("Naskah diunduh.");
+    dlBlob(blob, "ringkasan-aksara-aing.txt");
+    toast("Ringkasan diunduh.");
   };
 };
 document.getElementById("btn-guide").onclick = showGuidePage;
@@ -296,8 +298,11 @@ document.getElementById("brand-title").onclick = () => {
 document.getElementById("btn-login-cancel").onclick = () => loginPanel.classList.add("hidden");
 document.getElementById("btn-logout").onclick = () => signOut(auth);
 document.getElementById("btn-login").onclick = async () => {
-  try { await signInWithEmailAndPassword(auth, email.value.trim(), password.value); loginPanel.classList.add("hidden"); }
-  catch (e) { document.getElementById("auth-msg").textContent = e.message; }
+  try {
+    await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
+    loginPanel.classList.add("hidden");
+    document.getElementById("auth-msg").textContent = "";
+  } catch (e) { document.getElementById("auth-msg").textContent = e.message; }
 };
 const triggerReset = async (outEl) => {
   try {
@@ -311,11 +316,14 @@ document.getElementById("btn-reset-pw-admin").onclick = () => triggerReset(docum
 
 onAuthStateChanged(auth, (u) => {
   user = u;
+  authReady = true;
   editorPanel.classList.toggle("hidden", !u);
   document.getElementById("btn-logout").classList.toggle("hidden", !u);
   document.getElementById("tab-review").classList.toggle("hidden", !u);
   if (!u && catFilter === "Tinjauan") catFilter = "Semua";
-  renderTOC(); syncReaderMenu();
+  renderTOC();
+  syncReaderMenu();
+  if (initialPosts) syncFromUrl();
 });
 
 document.getElementById("file-picker").onchange = async (e) => {
@@ -374,8 +382,12 @@ document.getElementById("btn-publish").onclick = async () => {
   if (!content) return toast("Isi karya belum diisi.");
 
   const payload = { author, instagram, status, chapter, category, title, content, pinned, mediaUrl: uploadedMedia.url || "", mediaType: uploadedMedia.type || "" };
-  if (editingId) await updateDoc(doc(db, "posts", editingId), payload);
-  else await addDoc(collection(db, "posts"), { ...payload, views: 0, shares: 0, createdAt: serverTimestamp() });
+  try {
+    if (editingId) await updateDoc(doc(db, "posts", editingId), payload);
+    else await addDoc(collection(db, "posts"), { ...payload, views: 0, shares: 0, createdAt: serverTimestamp() });
+  } catch (e) {
+    return toast(`Gagal simpan: ${e.message}`);
+  }
 
   editingId = null; uploadedMedia = { url: "", type: "" };
   ["post-author", "post-ig", "post-chapter", "post-title", "post-body", "file-picker"].forEach(id => document.getElementById(id).value = "");
@@ -414,7 +426,7 @@ onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) 
   renderTOC();
   if (!initialPosts) {
     initialPosts = true;
-    syncFromUrl();
+    if (authReady) syncFromUrl();
   }
 });
 
@@ -424,12 +436,19 @@ function syncFromUrl() {
   if (page === "panduan") { showGuidePage(); return; }
   if (page === "prakata") { showPreface(); return; }
   const qId = params.get("id");
+  if (!qId) return;
   const found = posts.find(p => p.id === qId && (user || (p.status || "published") === "published"));
   if (found) openBook(found);
-  else backToTOC(false);
+  else {
+    toast("Karya tidak tersedia atau butuh akses redaksi.");
+    backToTOC(true);
+  }
 }
 window.addEventListener("popstate", () => {
   if (!posts.length) return;
+  const qId = new URLSearchParams(location.search).get("id");
+  const page = new URLSearchParams(location.search).get("page");
+  if (!qId && !page) { backToTOC(false); return; }
   syncFromUrl();
 });
 
@@ -549,16 +568,17 @@ function renderTOC() {
   list.querySelectorAll(".act-status").forEach(b => b.onclick = async () => {
     const p = posts.find(x => x.id === b.dataset.id);
     const next = (p.status || "published") === "review" ? "published" : "review";
-    await updateDoc(doc(db, "posts", p.id), { status: next });
-    toast(next === "published" ? "Diterbitkan." : "Dipindah ke tinjauan.");
+    try { await updateDoc(doc(db, "posts", p.id), { status: next }); toast(next === "published" ? "Diterbitkan." : "Dipindah ke tinjauan."); }
+    catch (e) { toast(e.message); }
   });
   list.querySelectorAll(".act-edit").forEach(b => b.onclick = () => startEdit(posts.find(x => x.id === b.dataset.id)));
   list.querySelectorAll(".act-pin").forEach(b => b.onclick = async () => {
     const p = posts.find(x => x.id === b.dataset.id);
-    await updateDoc(doc(db, "posts", p.id), { pinned: !p.pinned });
+    try { await updateDoc(doc(db, "posts", p.id), { pinned: !p.pinned }); } catch (e) { toast(e.message); }
   });
   list.querySelectorAll(".act-del").forEach(b => b.onclick = async () => {
-    if (confirm("Hapus karya ini?")) await deleteDoc(doc(db, "posts", b.dataset.id));
+    if (!confirm("Hapus karya ini?")) return;
+    try { await deleteDoc(doc(db, "posts", b.dataset.id)); toast("Dihapus."); } catch (e) { toast(e.message); }
   });
 }
 
@@ -599,11 +619,16 @@ function syncReaderMenu() {
     </div>
   `;
   document.getElementById("r-dots").onclick = (e) => { e.stopPropagation(); openMenuId = openMenuId === "reader" ? null : "reader"; syncReaderMenu(); };
-  document.getElementById("r-status").onclick = () => updateDoc(doc(db, "posts", currentPost.id), { status: isReview ? "published" : "review" });
+  document.getElementById("r-status").onclick = async () => {
+    try { await updateDoc(doc(db, "posts", currentPost.id), { status: isReview ? "published" : "review" }); } catch (e) { toast(e.message); }
+  };
   document.getElementById("r-edit").onclick = () => startEdit(currentPost);
-  document.getElementById("r-pin").onclick = () => updateDoc(doc(db, "posts", currentPost.id), { pinned: !currentPost.pinned });
+  document.getElementById("r-pin").onclick = async () => {
+    try { await updateDoc(doc(db, "posts", currentPost.id), { pinned: !currentPost.pinned }); } catch (e) { toast(e.message); }
+  };
   document.getElementById("r-del").onclick = async () => {
-    if (confirm("Hapus karya ini?")) { await deleteDoc(doc(db, "posts", currentPost.id)); backToTOC(); }
+    if (!confirm("Hapus karya ini?")) return;
+    try { await deleteDoc(doc(db, "posts", currentPost.id)); backToTOC(); } catch (e) { toast(e.message); }
   };
 }
 
@@ -613,16 +638,21 @@ const openCommentDrawer = () => {
   document.getElementById("drawer-post-title").textContent = currentPost.title || "Tanpa Judul";
   drawerEl.classList.remove("hidden");
   drawerEl.setAttribute("aria-hidden", "false");
+  document.body.classList.add("drawer-open");
 };
 const closeCommentDrawer = () => {
   drawerEl.classList.add("hidden");
   drawerEl.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("drawer-open");
   replyTarget = null;
   document.getElementById("reply-bar").classList.add("hidden");
 };
 document.getElementById("btn-open-comments").onclick = openCommentDrawer;
 document.getElementById("btn-close-drawer").onclick = closeCommentDrawer;
 drawerEl.onclick = (e) => { if (e.target === drawerEl) closeCommentDrawer(); };
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !drawerEl.classList.contains("hidden")) closeCommentDrawer();
+});
 document.getElementById("cancel-reply").onclick = () => { replyTarget = null; document.getElementById("reply-bar").classList.add("hidden"); };
 
 document.getElementById("c-send").onclick = async () => {
@@ -630,12 +660,14 @@ document.getElementById("c-send").onclick = async () => {
   const name = document.getElementById("c-name").value.trim();
   const text = document.getElementById("c-text").value.trim();
   if (!name || !text) return toast("Isi nama dan komentar.");
-  await addDoc(collection(db, "posts", currentPost.id, "comments"), {
-    name, text, parentId: replyTarget?.id || null, replyTo: replyTarget?.name || "",
-    isAuthor: !!user, createdAt: serverTimestamp()
-  });
-  document.getElementById("c-text").value = "";
-  replyTarget = null; document.getElementById("reply-bar").classList.add("hidden");
+  try {
+    await addDoc(collection(db, "posts", currentPost.id, "comments"), {
+      name, text, parentId: replyTarget?.id || null, replyTo: replyTarget?.name || "",
+      isAuthor: !!user, createdAt: serverTimestamp()
+    });
+    document.getElementById("c-text").value = "";
+    replyTarget = null; document.getElementById("reply-bar").classList.add("hidden");
+  } catch (e) { toast(e.message); }
 };
 
 async function openBook(post) {
@@ -744,7 +776,9 @@ function renderComments() {
     document.getElementById("reply-txt").textContent = `Membalas @${replyTarget.name}`;
     document.getElementById("reply-bar").classList.remove("hidden");
   });
-  tree.querySelectorAll(".d-btn").forEach(b => b.onclick = () => deleteDoc(doc(db, "posts", currentPost.id, "comments", b.dataset.id)));
+  tree.querySelectorAll(".d-btn").forEach(b => b.onclick = async () => {
+    try { await deleteDoc(doc(db, "posts", currentPost.id, "comments", b.dataset.id)); } catch (e) { toast(e.message); }
+  });
 }
 
 const shareModal = document.getElementById("share-modal");
@@ -755,13 +789,22 @@ async function openShare(post) {
   shareModal.classList.remove("hidden");
   const recordShare = async () => { try { await updateDoc(doc(db, "posts", post.id), { shares: increment(1) }); } catch {} };
   document.getElementById("share-card").onclick = async () => {
-    const blob = await buildShareCard(post);
-    const file = new File([blob], "aksara-aing.png", { type: "image/png" });
     await recordShare();
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text: promoText(post) });
-    else { dlBlob(blob, "aksara-aing.png"); toast("Kartu tersimpan."); }
+    try {
+      const blob = await buildShareCard(post);
+      const file = new File([blob], "aksara-aing.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text: promoText(post) });
+      else { dlBlob(blob, "aksara-aing.png"); toast("Kartu tersimpan."); }
+    } catch {
+      navigator.clipboard?.writeText(promoText(post));
+      toast("Gambar diblokir CORS; tautan disalin.");
+    }
   };
-  document.getElementById("share-dl").onclick = async () => { dlBlob(await buildShareCard(post), "aksara-aing.png"); await recordShare(); toast("Kartu diunduh."); };
+  document.getElementById("share-dl").onclick = async () => {
+    await recordShare();
+    try { dlBlob(await buildShareCard(post), "aksara-aing.png"); toast("Kartu diunduh."); }
+    catch { toast("Gagal membuat gambar kartu (CORS)."); }
+  };
   document.getElementById("share-link").onclick = async () => { navigator.clipboard?.writeText(promoText(post)); await recordShare(); toast("Tautan disalin."); shareModal.classList.add("hidden"); };
 }
 
@@ -795,7 +838,10 @@ async function buildShareCard(post) {
   ctx.fillStyle = dark ? "#f1e9dc" : "#231d18"; ctx.font = "bold 66px Georgia, serif";
   let y = drawLines(ctx, measureLines(ctx, post.title || "Tanpa Judul", maxW), pad, 232, 82);
 
-  if (img) { y += 22; ctx.drawImage(img, pad, y, maxW, imgH); y += imgH + 46; } else { y += 26; }
+  if (img) {
+    try { y += 22; ctx.drawImage(img, pad, y, maxW, imgH); y += imgH + 46; }
+    catch { y += 26; }
+  } else { y += 26; }
 
   ctx.fillStyle = dark ? "#e4dcd0" : "#352d26"; ctx.font = "italic 44px Georgia, serif";
   drawLines(ctx, bodyLines, pad, y + 20, 66);
@@ -817,7 +863,7 @@ async function buildShareCard(post) {
   ctx.font = "27px 'Plus Jakarta Sans', sans-serif";
   ctx.fillText("Baca lainnya di Aksara-Aing", pad, footY + 46);
 
-  return new Promise(res => c.toBlob(res, "image/png"));
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error("Canvas tainted")), "image/png"));
 }
 
 function measureLines(ctx, text, maxW) {
