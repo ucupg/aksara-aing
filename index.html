@@ -63,14 +63,6 @@
       </div>
       <div id="admin-msg" style="font-size:0.82rem; color:var(--accent); margin-bottom:8px;"></div>
 
-      <div id="queue-box" class="queue-box">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-          <strong style="font-size:0.9rem;">Antrean Naskah Masuk (<span id="queue-count">0</span>)</strong>
-          <span class="sub" style="margin:0;">Tinjau, minta revisi, atau terbitkan</span>
-        </div>
-        <div id="queue-list" class="queue-list">Memuat antrean...</div>
-      </div>
-
       <div class="form-grid">
         <input id="post-author" type="text" placeholder="Nama Penulis / Pena">
         <input id="post-ig" type="text" placeholder="Instagram (mis. @nama_pena)">
@@ -127,6 +119,7 @@
         <button class="tab" data-cat="Diskusi">Diskusi</button>
         <button class="tab" data-cat="Penanda">Penanda Saya</button>
         <button id="tab-review" class="tab hidden" data-cat="Tinjauan">Tinjauan</button>
+        <button id="tab-queue" class="tab hidden" data-cat="Antrean">Antrean (<span id="queue-count">0</span>)</button>
       </div>
       <div class="search-wrap">
         <button id="btn-continue" class="hidden">Lanjut Baca</button>
@@ -137,6 +130,17 @@
     <div id="author-strip" class="author-strip hidden"></div>
 
     <div id="book-grid" class="book-grid">
+      <section id="admin-queue-pane" class="panel hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <div>
+            <div class="eyebrow">Peninjauan Redaksi</div>
+            <h3 style="margin:2px 0 0;">Antrean Tiket Masuk</h3>
+          </div>
+          <span class="sub" style="margin:0;">Muat ke editor untuk kurasi &amp; terbitkan ke bab</span>
+        </div>
+        <div id="queue-list" class="queue-list">Memuat antrean...</div>
+      </section>
+
       <aside id="toc-list" class="toc-book">Memuat daftar isi...</aside>
 
       <section id="book-pane" class="hidden">
