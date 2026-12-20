@@ -110,7 +110,7 @@
         <button class="tab" data-cat="Cerpen">Cerpen</button>
         <button class="tab" data-cat="Catatan">Catatan</button>
         <button class="tab" data-cat="Diskusi">Diskusi</button>
-        <button class="tab" data-cat="Pita">Pita ★</button>
+        <button class="tab" data-cat="Penanda">Penanda Saya</button>
         <button id="tab-review" class="tab hidden" data-cat="Tinjauan">Tinjauan</button>
       </div>
       <div class="search-wrap">
@@ -123,11 +123,12 @@
       <aside id="toc-list" class="toc-book">Memuat daftar isi...</aside>
 
       <section id="book-pane" class="hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
-          <button id="btn-back">← Kembali ke Daftar Isi</button>
-          <div id="reader-actions" style="display:flex; gap:8px; align-items:center;">
-            <button id="btn-share" class="accent">Bagikan</button>
-            <button id="btn-bookmark">Pita ★</button>
+        <div class="reader-toolbar">
+          <button id="btn-back">← Daftar Isi</button>
+          <div id="reader-actions" class="reader-actions">
+            <button id="btn-open-comments" type="button">💬 <span id="toolbar-c-count">0</span></button>
+            <button id="btn-bookmark" type="button">Tandai</button>
+            <button id="btn-share" type="button" class="accent">Bagikan</button>
             <div id="reader-menu-wrap" class="menu-wrap hidden"></div>
           </div>
         </div>
@@ -137,8 +138,32 @@
 
     <footer>
       <span>Aksara-Aing</span>
-      <button id="btn-login-open" class="ghost">Redaksi</button>
     </footer>
+  </div>
+
+  <!-- Drawer Komentar ala Instagram -->
+  <div id="comment-drawer" class="drawer-backdrop hidden" aria-hidden="true">
+    <aside class="drawer-sheet" role="dialog" aria-label="Komentar">
+      <div class="drawer-head">
+        <div>
+          <strong>Komentar</strong>
+          <div id="drawer-post-title" class="drawer-sub"></div>
+        </div>
+        <button id="btn-close-drawer" class="ghost" type="button">✕</button>
+      </div>
+      <div id="c-tree" class="drawer-body"></div>
+      <div class="drawer-composer">
+        <div id="reply-bar" class="reply-bar hidden">
+          <span id="reply-txt"></span>
+          <button id="cancel-reply" class="ghost" type="button">Batal</button>
+        </div>
+        <input id="c-name" type="text" placeholder="Nama kamu" autocomplete="off">
+        <div class="composer-row">
+          <textarea id="c-text" placeholder="Tambahkan komentar..." autocomplete="off"></textarea>
+          <button id="c-send" class="primary" type="button">Kirim</button>
+        </div>
+      </div>
+    </aside>
   </div>
 
   <div id="share-modal" class="backdrop hidden">
@@ -155,6 +180,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>
