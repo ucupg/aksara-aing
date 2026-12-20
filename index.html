@@ -55,8 +55,9 @@
     <section id="editor-panel" class="panel hidden">
       <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
         <h3 id="editor-heading" style="margin:0;">Kurasi &amp; Terbitkan Karya</h3>
-        <div style="display:flex; gap:8px;">
-          <button id="btn-reset-pw-admin" type="button">Ganti Sandi (Email)</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a class="wa-link" href="https://wa.me/6285723060572?text=Koordinasi%20Redaksi%20Aksara-Aing" target="_blank" rel="noopener">WA Redaksi</a>
+          <button id="btn-reset-pw-admin" type="button">Ganti Sandi</button>
           <button id="btn-cancel-edit" class="ghost hidden">Batal</button>
         </div>
       </div>
@@ -65,7 +66,7 @@
       <div id="queue-box" class="queue-box">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
           <strong style="font-size:0.9rem;">Antrean Naskah Masuk (<span id="queue-count">0</span>)</strong>
-          <span class="sub" style="margin:0;">Klik muat untuk meninjau &amp; menerbitkan</span>
+          <span class="sub" style="margin:0;">Tinjau, minta revisi, atau terbitkan</span>
         </div>
         <div id="queue-list" class="queue-list">Memuat antrean...</div>
       </div>
@@ -95,6 +96,11 @@
           <option value="published">Status: Terbit</option>
           <option value="review">Status: Tinjauan Redaksi</option>
         </select>
+      </div>
+
+      <div class="form-grid">
+        <select id="post-genre"></select>
+        <select id="post-music"></select>
       </div>
 
       <input id="post-title" type="text" placeholder="Judul karya">
