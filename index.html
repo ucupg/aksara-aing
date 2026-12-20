@@ -22,16 +22,17 @@
         <div class="sub">Kurasi satu karya per terbitan • kuota 4 sub-bab per bab</div>
       </div>
       <div class="actions">
-        <button id="btn-guide">Kirim Naskah</button>
-        <button id="btn-preface">Prakata</button>
-        <button id="btn-mood">Latar</button>
-        <button id="btn-notif">Notif <span id="notif-dot" class="notif-dot hidden"></span></button>
-        <button id="btn-logout" class="hidden">Logout</button>
+        <button id="btn-header-primary" type="button">Kirim Naskah</button>
+        <button id="btn-toggle-editor" type="button" class="hidden">Tutup Editor</button>
+        <button id="btn-preface" type="button">Prakata</button>
+        <button id="btn-mood" type="button">Latar</button>
+        <button id="btn-notif" type="button">Notif <span id="notif-dot" class="notif-dot hidden"></span></button>
+        <button id="btn-logout" type="button" class="hidden">Logout</button>
 
         <div id="notif-panel" class="notif-panel hidden">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <strong style="font-size:0.86rem;">Pemberitahuan</strong>
-            <button id="btn-clear-notif" class="ghost" style="font-size:0.75rem;">Tandai dibaca</button>
+            <button id="btn-clear-notif" class="ghost" style="font-size:0.75rem;" type="button">Tandai dibaca</button>
           </div>
           <div id="notif-list"></div>
         </div>
@@ -41,12 +42,12 @@
     <section id="login-panel" class="panel hidden">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <h3 style="margin:0;">Masuk Redaksi</h3>
-        <button id="btn-login-cancel" class="ghost">✕</button>
+        <button id="btn-login-cancel" class="ghost" type="button">✕</button>
       </div>
       <input id="email" type="email" placeholder="Email admin">
       <input id="password" type="password" placeholder="Password">
       <div style="display:flex; flex-wrap:wrap; gap:8px;">
-        <button id="btn-login" class="primary">Masuk</button>
+        <button id="btn-login" class="primary" type="button">Masuk</button>
         <button id="btn-reset-pw" type="button">Kirim Verifikasi Ganti Sandi</button>
       </div>
       <div id="auth-msg" style="font-size:0.8rem; color:var(--muted); margin-top:10px;"></div>
@@ -58,7 +59,8 @@
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <a class="wa-link" href="https://wa.me/6285723060572?text=Koordinasi%20Redaksi%20Aksara-Aing" target="_blank" rel="noopener">WA Redaksi</a>
           <button id="btn-reset-pw-admin" type="button">Ganti Sandi</button>
-          <button id="btn-cancel-edit" class="ghost hidden">Batal</button>
+          <button id="btn-cancel-edit" class="ghost hidden" type="button">Batal</button>
+          <button id="btn-collapse-editor" class="ghost" type="button">Sembunyikan</button>
         </div>
       </div>
       <div id="admin-msg" style="font-size:0.82rem; color:var(--accent); margin-bottom:8px;"></div>
@@ -90,9 +92,10 @@
         </select>
       </div>
 
-      <div class="form-grid">
+      <div class="music-picker-row">
         <select id="post-genre"></select>
         <select id="post-music"></select>
+        <button id="btn-preview-editor-music" type="button">▶ Preview</button>
       </div>
 
       <input id="post-title" type="text" placeholder="Judul karya">
@@ -107,33 +110,42 @@
       <label style="display:flex; gap:8px; align-items:center; font-size:0.85rem; margin-bottom:12px;">
         <input id="post-pinned" type="checkbox" style="width:auto; margin:0;"> Sematkan di atas bab
       </label>
-      <button id="btn-publish" class="accent" style="width:100%;">Simpan &amp; Terbitkan</button>
+      <button id="btn-publish" class="accent" style="width:100%;" type="button">Simpan &amp; Terbitkan</button>
     </section>
 
-    <div id="toc-bar" class="toc-bar">
-      <div class="tabs">
-        <button class="tab active" data-cat="Semua">Daftar Isi</button>
-        <button class="tab" data-cat="Puisi">Puisi</button>
-        <button class="tab" data-cat="Cerpen">Cerpen</button>
-        <button class="tab" data-cat="Catatan">Catatan</button>
-        <button class="tab" data-cat="Diskusi">Diskusi</button>
-        <button class="tab" data-cat="Penanda">Penanda Saya</button>
-        <button id="tab-review" class="tab hidden" data-cat="Tinjauan">Tinjauan</button>
-        <button id="tab-queue" class="tab hidden" data-cat="Antrean">Antrean (<span id="queue-count">0</span>)</button>
+    <div id="home-chrome">
+      <div id="toc-bar" class="toc-bar">
+        <div class="tabs">
+          <button class="tab active" data-cat="Semua" type="button">Daftar Isi</button>
+          <button class="tab" data-cat="Puisi" type="button">Puisi</button>
+          <button class="tab" data-cat="Cerpen" type="button">Cerpen</button>
+          <button class="tab" data-cat="Catatan" type="button">Catatan</button>
+          <button class="tab" data-cat="Diskusi" type="button">Diskusi</button>
+          <button class="tab" data-cat="Penanda" type="button">Penanda Saya</button>
+          <button id="tab-review" class="tab hidden" data-cat="Tinjauan" type="button">Tinjauan</button>
+          <button id="tab-queue" class="tab hidden" data-cat="Antrean" type="button">Antrean (<span id="queue-count">0</span>)</button>
+        </div>
+        <div class="search-wrap">
+          <button id="btn-continue" class="hidden" type="button">Lanjut Baca</button>
+          <input id="search-input" class="search" type="search" placeholder="Cari bab, judul, penulis...">
+        </div>
       </div>
-      <div class="search-wrap">
-        <button id="btn-continue" class="hidden">Lanjut Baca</button>
-        <input id="search-input" class="search" type="search" placeholder="Cari bab, judul, penulis...">
-      </div>
-    </div>
 
-    <div id="author-strip" class="author-strip hidden"></div>
+      <div id="mini-tracker" class="mini-tracker">
+        <span class="mini-label">Cek Status Tiket:</span>
+        <input id="mini-ticket-input" type="text" placeholder="AA-XXXX">
+        <button id="mini-ticket-btn" type="button">Cek</button>
+        <span id="mini-ticket-out" class="mini-out"></span>
+      </div>
+
+      <div id="author-strip" class="author-strip hidden"></div>
+    </div>
 
     <div id="book-grid" class="book-grid">
       <section id="admin-queue-pane" class="panel hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
           <div>
-            <div class="eyebrow">Peninjauan Redaksi</div>
+            <div class="eyebrow">Tinjauan Naskah</div>
             <h3 style="margin:2px 0 0;">Antrean Tiket Masuk</h3>
           </div>
           <span class="sub" style="margin:0;">Muat ke editor untuk kurasi &amp; terbitkan ke bab</span>
@@ -145,7 +157,7 @@
 
       <section id="book-pane" class="hidden">
         <div class="reader-toolbar">
-          <button id="btn-back">← Daftar Isi</button>
+          <button id="btn-back" type="button">← Daftar Isi</button>
           <div id="reader-actions" class="reader-actions">
             <button id="btn-open-comments" type="button">💬 <span id="toolbar-c-count">0</span></button>
             <button id="btn-bookmark" type="button">Tandai</button>
@@ -191,11 +203,11 @@
     <div class="modal">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <strong>Bagikan Lembaran</strong>
-        <button id="btn-close-share" class="ghost">✕</button>
+        <button id="btn-close-share" class="ghost" type="button">✕</button>
       </div>
-      <button id="share-card" class="accent"><span>Kirim Kartu + Gambar (WA / IG)</span><span>↗</span></button>
-      <button id="share-dl" class="primary"><span>Simpan Gambar Kartu (PNG)</span><span>↓</span></button>
-      <button id="share-link"><span>Salin Tautan</span><span>⎘</span></button>
+      <button id="share-card" class="accent" type="button"><span>Kirim Kartu + Gambar (WA / IG)</span><span>↗</span></button>
+      <button id="share-dl" class="primary" type="button"><span>Simpan Gambar Kartu (PNG)</span><span>↓</span></button>
+      <button id="share-link" type="button"><span>Salin Tautan</span><span>⎘</span></button>
     </div>
   </div>
 
