@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Aksara-Aing — Buku &amp; Folio Karya</title>
+  <title>Aksara-Aing — Buku Digital</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -15,7 +15,7 @@
       <div class="brand-col">
         <div class="kicker" id="greeting-label">Selamat datang</div>
         <h1 id="brand-title" title="Ketuk 3x untuk masuk redaksi">Aksara-Aing<span id="tap-pulse" class="tap-pulse"></span></h1>
-        <p class="tagline">Buku digital berjilid • kuota 4 karya per jilid</p>
+        <p class="tagline">Buku berjilid • kuota 4 karya per jilid</p>
       </div>
       <nav class="nav-col">
         <button id="btn-cover-home" type="button">Sampul</button>
@@ -25,11 +25,11 @@
         <button id="btn-preface" type="button">Prakata</button>
         <button id="btn-mood" type="button">Tema</button>
         <div class="notif-wrap">
-          <button id="btn-notif" type="button">Notif <span id="notif-dot" class="notif-dot hidden"></span></button>
+          <button id="btn-notif" type="button">ACC <span id="notif-dot" class="notif-dot hidden"></span></button>
           <div id="notif-panel" class="notif-panel hidden">
             <div class="notif-head">
-              <strong id="notif-heading">Pemberitahuan</strong>
-              <button id="btn-clear-notif" class="link-btn" type="button">Bersihkan</button>
+              <strong id="notif-heading">Status ACC</strong>
+              <button id="btn-clear-notif" class="link-btn" type="button">Tutup</button>
             </div>
             <div id="notif-list"></div>
           </div>
@@ -63,8 +63,6 @@
           <button id="btn-collapse-editor" class="link-btn" type="button">Lipat</button>
         </div>
       </div>
-      <div id="admin-msg" class="muted-note"></div>
-
       <div class="form-row">
         <input id="post-author" type="text" placeholder="Nama penulis">
         <input id="post-ig" type="text" placeholder="Instagram (@akun)">
@@ -90,26 +88,24 @@
       </div>
       <input id="post-title" type="text" placeholder="Judul karya">
       <textarea id="post-body" placeholder="Tulis isi karya..."></textarea>
-
       <div class="paper-picker" id="editor-paper-box"></div>
-
       <div class="inline-actions" style="margin-top:14px;">
         <label class="check-inline"><input id="post-pinned" type="checkbox"> Sematkan</label>
         <button id="btn-publish" class="solid" type="button">Simpan Karya</button>
       </div>
     </section>
 
-    <main id="stage">
-      <!-- Beranda: Sampul Buku Virtual -->
+    <main id="stage" class="book-stage">
+      <!-- Sampul Buku Fisik Besar -->
       <section id="cover-pane" class="book-cover-wrap">
-        <div class="book-cover" id="book-cover-trigger" role="button" tabindex="0" aria-label="Buka buku Aksara-Aing">
-          <div class="cover-spine"></div>
-          <div class="cover-body">
-            <div class="kicker">Edisi Folio Digital</div>
+        <div class="hardcover-book" id="book-cover-trigger" role="button" tabindex="0" aria-label="Buka buku Aksara-Aing">
+          <div class="cover-edge"></div>
+          <div class="cover-face">
+            <div class="kicker">Edisi Jilid Terbuka</div>
             <h2 class="cover-title">Aksara-Aing</h2>
-            <p class="cover-sub">Ketuk sampul untuk membuka daftar isi &amp; halaman baca.</p>
+            <p class="cover-sub">Sentuh sampul untuk membuka lembaran daftar isi dan membaca seperti buku fisik.</p>
             <div class="cover-meta" id="cover-stats">Memuat jilid...</div>
-            <div class="inline-actions" style="margin-top:18px;">
+            <div class="inline-actions" style="margin-top:24px;">
               <button id="btn-open-book" class="solid" type="button">Buka Buku →</button>
               <button id="btn-cover-discuss" type="button">Ruang Diskusi</button>
             </div>
@@ -117,9 +113,9 @@
         </div>
       </section>
 
-      <!-- Chrome Daftar Isi (muncul setelah buku dibuka) -->
-      <div id="home-chrome" class="hidden">
-        <div class="filter-line">
+      <!-- Buku Terbuka: Daftar Isi -->
+      <section id="open-toc-pane" class="open-book hidden">
+        <div class="book-toolbar">
           <div class="tabs" id="cat-tabs">
             <button class="tab active" data-cat="Semua" type="button">Semua</button>
             <button class="tab" data-cat="Puisi" type="button">Puisi</button>
@@ -142,10 +138,11 @@
         </div>
 
         <div id="author-strip" class="author-strip hidden"></div>
-      </div>
+        <div id="toc-list" class="book-spread-toc">Memuat daftar jilid...</div>
+      </section>
 
-      <!-- Antrean Admin (Naskah + Moderasi Diskusi) -->
-      <section id="admin-queue-pane" class="sheet hidden">
+      <!-- Antrean Admin -->
+      <section id="admin-queue-pane" class="open-book hidden">
         <div class="sheet-head">
           <div>
             <div class="kicker">Tinjauan Redaksi</div>
@@ -155,20 +152,17 @@
         </div>
         <div id="queue-list">Memuat antrean...</div>
 
-        <div class="sheet-head" style="margin-top:30px;">
+        <div class="sheet-head" style="margin-top:32px;">
           <div>
-            <div class="kicker">Moderasi Ruang Kelas</div>
-            <h2>Pertanyaan Diskusi Menunggu</h2>
+            <div class="kicker">Moderasi Ruang Diskusi</div>
+            <h2>Pertanyaan Menunggu ACC</h2>
           </div>
         </div>
         <div id="discussion-queue-list">Memuat pertanyaan...</div>
       </section>
 
-      <!-- Daftar Isi Buku -->
-      <section id="toc-list" class="sheet hidden">Memuat daftar jilid...</section>
-
-      <!-- Halaman Baca / Rangkuman Penulis / Kirim / Prakata -->
-      <section id="reader-pane" class="hidden">
+      <!-- Halaman Baca / Penulis / Kirim / Prakata -->
+      <section id="reader-pane" class="open-book hidden">
         <div class="reader-bar">
           <button id="btn-back" class="link-btn" type="button">← Daftar isi</button>
           <div id="reader-actions" class="inline-actions">
@@ -181,28 +175,28 @@
         <article id="book-spread" class="paper-sheet"></article>
       </section>
 
-      <!-- Halaman Khusus Ruang Diskusi (Terbuka untuk umum, pertanyaan ditinjau admin) -->
-      <section id="discussion-pane" class="sheet hidden">
+      <!-- Ruang Diskusi (terbuka, tanpa label filsafat/karya, bisa dibalas siapa saja) -->
+      <section id="discussion-pane" class="open-book hidden">
         <div class="sheet-head">
           <div>
-            <div class="kicker">Ruang Kelas Terbuka</div>
-            <h2>Diskusi Filsafat &amp; Karya</h2>
+            <div class="kicker">Rasa Ingin Tahu &amp; Keilmuan</div>
+            <h2>Ruang Diskusi</h2>
           </div>
           <button id="btn-disc-back" class="link-btn" type="button">← Sampul buku</button>
         </div>
-        <p class="muted-note" style="margin-top:0;">Ajukan pertanyaan atau topik. Pertanyaan akan tampil setelah disetujui redaksi.</p>
+        <p class="muted-note" style="margin-top:0;">Lempar pertanyaan acak atau pemantik ilmu. Setelah di-ACC admin, pertanyaan tampil dan bisa dibalas siapa saja.</p>
 
         <div class="form-row">
           <input id="disc-name" type="text" placeholder="Nama kamu">
-          <input id="disc-topic" type="text" placeholder="Topik (mis. Filsafat, Sastra, Etika)">
+          <input id="disc-topic" type="text" placeholder="Kata kunci rasa ingin tahu (opsional)">
         </div>
-        <textarea id="disc-question" style="min-height:105px;" placeholder="Tulis pertanyaan diskusimu..."></textarea>
+        <textarea id="disc-question" style="min-height:105px;" placeholder="Apa yang sedang bikin kamu penasaran?"></textarea>
         <div class="inline-actions" style="margin-bottom:24px;">
-          <button id="disc-submit" class="solid" type="button">Kirim Pertanyaan</button>
+          <button id="disc-submit" class="solid" type="button">Ajukan Pertanyaan</button>
           <span id="disc-feedback" class="muted-note"></span>
         </div>
 
-        <div id="discussion-approved-list">Memuat diskusi...</div>
+        <div id="discussion-approved-list">Memuat ruang diskusi...</div>
       </section>
     </main>
 
