@@ -8,7 +8,7 @@ import {
 const RESET_EMAIL = "chananepharaim05@gmail.com";
 const CHAPTER_QUOTA = 4;
 const SUBMIT_COOLDOWN_MS = 45000;
-const MAX_PAPER_DATA_URL_LEN = 460000; // jaga batas dokumen Firestore 1MB
+const MAX_PAPER_DATA_URL_LEN = 460000;
 
 const PAPER_CHOICES = [
   { id: "default", label: "Kertas Folio" },
@@ -31,17 +31,14 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-let user = null, authReady = false, posts = [], flatList = [], comments = [], queue = [];
+let user = null, authReady = false, posts = [], flatList = [], comments = [], queue = [], discussions = [];
 let catFilter = "Semua", authorFilter = "", searchTerm = "", editingId = null, activeSubmissionId = null;
-let currentPost = null, replyTarget = null, unsubComments = null, unsubQueue = null;
-let initialPosts = false, initialQueue = false, initialComments = false;
-let openMenu = null;
-let viewMode = "toc"; // "toc" | "reader" | "author" | "submit" | "queue"
+let currentPost = null, replyTarget = null, unsubComments = null, unsubQueue = null, unsubDisc = null;
+let initialPosts = false, initialQueue = false, openMenu = null;
+let viewMode = "cover"; // "cover" | "toc" | "reader" | "author" | "submit" | "discussion" | "queue"
 let editorCollapsed = false;
-let siteTheme = localStorage.getItem("aa-theme") || "light";
+let siteTheme = localStorage.getItem("aa-theme") || "light"; // "light" | "night"
 let collapsedChapters = JSON.parse(localStorage.getItem("aa-collapsed") || "{}");
-
-// Kertas khusus per draft/editor/submit (tidak mengubah tema situs)
 let draftPaper = { style: "default", image: "" };
 
 const getDeviceId = () => {
@@ -71,25 +68,35 @@ const genTicketCode = () => {
   return `AA-${out}`;
 };
 const statusLabel = (st) => st === "approved" ? "Terbit" : st === "revision" ? "Revisi" : st === "rejected" ? "Ditolak" : "Menunggu";
+const getMyTickets = () => JSON.parse(localStorage.getItem(`aa-tickets-${DEVICE_ID}`) || "[]");
 const saveMyTicket = (t) => {
   const key = `aa-tickets-${DEVICE_ID}`;
-  const list = [t, ...JSON.parse(localStorage.getItem(key) || "[]").filter(x => x.code !== t.code)].slice(0, 20);
+  const list = [t, ...getMyTickets().filter(x => x.code !== t.code)].slice(0, 20);
   localStorage.setItem(key, JSON.stringify(list));
+  syncTicketStrip();
 };
+function syncTicketStrip() {
+  const strip = document.getElementById("ticket-strip");
+  const tickets = getMyTickets();
+  strip.classList.toggle("hidden", !tickets.length);
+  const input = document.getElementById("mini-ticket-input");
+  if (tickets.length && !input.value) input.value = tickets[0].code;
+}
+syncTicketStrip();
 
-// Tema situs (hanya terang/gelap halaman luar, tidak memengaruhi kertas naskah)
+// Tema situs (perbaikan selector "night")
 function applySiteTheme() {
   document.documentElement.setAttribute("data-theme", siteTheme);
 }
 applySiteTheme();
 document.getElementById("btn-mood").onclick = () => {
-  siteTheme = siteTheme === "light" ? "dark" : "light";
+  siteTheme = siteTheme === "night" ? "light" : "night";
   localStorage.setItem("aa-theme", siteTheme);
   applySiteTheme();
-  toast(siteTheme === "dark" ? "Tema situs: Gelap" : "Tema situs: Terang");
+  toast(siteTheme === "night" ? "Tema: Malam" : "Tema: Terang");
 };
 
-// Terapkan kertas khusus ke elemen <article id="book-spread"> saja
+// Kertas naskah per karya (terisolasi)
 function applySheetPaper(el, paperStyle = "default", paperImage = "") {
   const valid = PAPER_CHOICES.some(p => p.id === paperStyle) ? paperStyle : "default";
   el.setAttribute("data-sheet-paper", valid);
@@ -115,10 +122,9 @@ async function compressGalleryImage(file) {
           c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
           dataUrl = c.toDataURL("image/jpeg", quality);
           if (dataUrl.length <= MAX_PAPER_DATA_URL_LEN) break;
-          maxW = Math.round(maxW * 0.72);
-          quality = Math.max(0.4, quality - 0.1);
+          maxW = Math.round(maxW * 0.72); quality = Math.max(0.4, quality - 0.1);
         }
-        if (dataUrl.length > MAX_PAPER_DATA_URL_LEN) rej(new Error("Ukuran foto terlalu besar untuk disimpan ke naskah."));
+        if (dataUrl.length > MAX_PAPER_DATA_URL_LEN) rej(new Error("Ukuran foto terlalu besar."));
         else res(dataUrl);
       };
       img.onerror = rej; img.src = r.result;
@@ -136,31 +142,16 @@ function mountPaperPicker(container, stateObj, onChange) {
     <span class="muted-note paper-status">${stateObj.image ? "Foto kertas terpasang" : ""}</span>
   `;
   container.querySelectorAll(".paper-swatch").forEach(btn => {
-    btn.onclick = () => {
-      stateObj.style = btn.dataset.s;
-      mountPaperPicker(container, stateObj, onChange);
-      if (onChange) onChange(stateObj);
-    };
+    btn.onclick = () => { stateObj.style = btn.dataset.s; mountPaperPicker(container, stateObj, onChange); if (onChange) onChange(stateObj); };
   });
-  const fileInput = container.querySelector(".paper-file-input");
-  const statusEl = container.querySelector(".paper-status");
-  fileInput.onchange = async (e) => {
+  container.querySelector(".paper-file-input").onchange = async (e) => {
     const f = e.target.files?.[0]; if (!f) return;
+    const statusEl = container.querySelector(".paper-status");
     statusEl.textContent = "Mengompres...";
-    try {
-      stateObj.image = await compressGalleryImage(f);
-      mountPaperPicker(container, stateObj, onChange);
-      if (onChange) onChange(stateObj);
-      toast("Foto kertas siap disimpan bersama naskah.");
-    } catch (err) {
-      statusEl.textContent = err.message;
-    }
+    try { stateObj.image = await compressGalleryImage(f); mountPaperPicker(container, stateObj, onChange); if (onChange) onChange(stateObj); toast("Foto kertas siap."); }
+    catch (err) { statusEl.textContent = err.message; }
   };
-  container.querySelector(".paper-clear-btn").onclick = () => {
-    stateObj.image = "";
-    mountPaperPicker(container, stateObj, onChange);
-    if (onChange) onChange(stateObj);
-  };
+  container.querySelector(".paper-clear-btn").onclick = () => { stateObj.image = ""; mountPaperPicker(container, stateObj, onChange); if (onChange) onChange(stateObj); };
 }
 mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper);
 
@@ -172,13 +163,18 @@ function setViewMode(mode, push = null) {
   if (mode !== "reader") currentPost = null;
   if (push) history.pushState(push.state, "", push.url);
 
+  document.getElementById("cover-pane").classList.toggle("hidden", mode !== "cover");
   document.getElementById("home-chrome").classList.toggle("hidden", mode !== "toc");
   document.getElementById("toc-list").classList.toggle("hidden", mode !== "toc");
   document.getElementById("admin-queue-pane").classList.toggle("hidden", mode !== "queue");
+  document.getElementById("discussion-pane").classList.toggle("hidden", mode !== "discussion");
   document.getElementById("reader-pane").classList.toggle("hidden", !["reader", "author", "submit"].includes(mode));
 
   const spread = document.getElementById("book-spread");
   if (mode !== "reader") applySheetPaper(spread, "default", "");
+  if (mode === "reader" || mode === "toc") {
+    spread.classList.remove("page-turn"); void spread.offsetWidth; spread.classList.add("page-turn");
+  }
 
   const isReader = mode === "reader";
   document.getElementById("reader-actions").classList.toggle("hidden", !isReader);
@@ -194,7 +190,7 @@ function syncHeaderContext() {
   const editorPanel = document.getElementById("editor-panel");
 
   if (user) {
-    const pending = queue.filter(q => q.status === "pending" || q.status === "revision").length;
+    const pending = queue.filter(q => q.status === "pending" || q.status === "revision").length + discussions.filter(d => d.status === "pending").length;
     primary.textContent = `Tinjauan (${pending})`;
     primary.className = "solid";
     toggleEd.classList.remove("hidden");
@@ -210,13 +206,19 @@ function syncHeaderContext() {
   }
 }
 
+document.getElementById("btn-cover-home").onclick = () => setViewMode("cover", { state: {}, url: location.pathname });
+document.getElementById("btn-open-book").onclick = (e) => { e.stopPropagation(); renderTOC(); setViewMode("toc", { state: { view: "toc" }, url: "?view=toc" }); };
+document.getElementById("book-cover-trigger").onclick = () => { renderTOC(); setViewMode("toc", { state: { view: "toc" }, url: "?view=toc" }); };
+document.getElementById("btn-discussion-page").onclick = () => openDiscussionPage();
+document.getElementById("btn-cover-discuss").onclick = (e) => { e.stopPropagation(); openDiscussionPage(); };
+document.getElementById("btn-disc-back").onclick = () => setViewMode("cover", { state: {}, url: location.pathname });
+
 document.getElementById("btn-header-primary").onclick = () => {
-  if (user) { renderQueue(); setViewMode("queue", { state: { view: "queue" }, url: "?view=queue" }); }
+  if (user) { renderQueue(); renderDiscussionQueue(); setViewMode("queue", { state: { view: "queue" }, url: "?view=queue" }); }
   else showSubmitPage();
 };
 document.getElementById("btn-toggle-editor").onclick = () => { editorCollapsed = !editorCollapsed; syncHeaderContext(); };
 document.getElementById("btn-collapse-editor").onclick = () => { editorCollapsed = true; syncHeaderContext(); };
-
 document.getElementById("greeting-label").textContent = `${getTimeGreeting()} • Aksara-Aing`;
 
 document.getElementById("btn-preface").onclick = () => {
@@ -225,7 +227,7 @@ document.getElementById("btn-preface").onclick = () => {
     <div class="preface-sheet">
       <div class="kicker">Prakata</div>
       <p class="preface-quote">“Tulisan yang sungguh-sungguh tidak butuh keramaian; ia hanya butuh halaman yang jujur untuk disinggahi.”</p>
-      <p class="preface-body">Aksara-Aing dibangun bagi siapa saja yang ingin menaruh suara—satu puisi, satu potongan cerita, satu catatan yang lama mengendap—di dalam susunan jilid berkuota empat. Setiap naskah melewati pembacaan redaksi agar ruang ini tetap terasa seperti meja baca, bukan papan pengumuman.</p>
+      <p class="preface-body">Aksara-Aing disusun seperti buku: sampul, daftar isi berjilid, halaman baca, dan ruang diskusi terbuka. Setiap naskah serta pertanyaan diskusi melewati pembacaan redaksi agar ruang ini tetap terjaga.</p>
     </div>
   `;
 };
@@ -247,7 +249,6 @@ function showSubmitPage() {
           <option value="Puisi">Puisi</option>
           <option value="Cerpen">Cerpen</option>
           <option value="Catatan">Catatan</option>
-          <option value="Diskusi">Diskusi</option>
         </select>
         <input id="s-title" type="text" placeholder="Judul">
       </div>
@@ -260,11 +261,14 @@ function showSubmitPage() {
     </div>
   `;
   mountPaperPicker(document.getElementById("submit-paper-box"), submitPaper, (st) => applySheetPaper(spread, st.style, st.image));
-  document.getElementById("s-submit-btn").onclick = async () => {
+  const btn = document.getElementById("s-submit-btn");
+  btn.onclick = async () => {
+    if (btn.disabled) return;
     const last = Number(localStorage.getItem("aa-last-submit") || "0");
     if (Date.now() - last < SUBMIT_COOLDOWN_MS) return toast("Tunggu sebentar sebelum mengirim lagi.");
     const content = document.getElementById("s-body").value.trim();
     if (content.length < 10) return toast("Isi naskah minimal 10 karakter.");
+    btn.disabled = true; btn.textContent = "Mengirim...";
     const code = genTicketCode();
     const payload = {
       code, deviceId: DEVICE_ID,
@@ -272,9 +276,7 @@ function showSubmitPage() {
       instagram: normIg(document.getElementById("s-ig").value),
       category: document.getElementById("s-cat").value,
       title: document.getElementById("s-title").value.trim(),
-      content,
-      paperStyle: submitPaper.style,
-      paperImage: submitPaper.image || "",
+      content, paperStyle: submitPaper.style, paperImage: submitPaper.image || "",
       status: "pending", reviewNote: "", createdAt: serverTimestamp()
     };
     try {
@@ -286,7 +288,9 @@ function showSubmitPage() {
       rec.innerHTML = `<span class="pill">Menunggu</span><strong>${esc(code)}</strong><button type="button" class="solid" id="btn-copy-ticket">Salin Tiket</button>`;
       document.getElementById("btn-copy-ticket").onclick = () => copyText(code, `Tiket ${code} disalin.`);
       document.getElementById("s-title").value = ""; document.getElementById("s-body").value = "";
+      toast("Naskah terkirim.");
     } catch (e) { toast(e.message); }
+    finally { btn.disabled = false; btn.textContent = "Kirim Naskah"; }
   };
 }
 
@@ -303,12 +307,74 @@ document.getElementById("mini-ticket-btn").onclick = async () => {
   } catch { out.textContent = "Gagal memeriksa"; }
 };
 
-let readerNotifs = JSON.parse(localStorage.getItem("aa-notifs") || "[]");
-const pushReaderNotif = (item) => {
-  readerNotifs = [item, ...readerNotifs].slice(0, 25);
-  localStorage.setItem("aa-notifs", JSON.stringify(readerNotifs));
-  renderNotifs();
+// Ruang Diskusi (terbuka untuk umum, moderasi admin)
+function subscribeDiscussions() {
+  if (unsubDisc) { unsubDisc(); unsubDisc = null; }
+  unsubDisc = onSnapshot(query(collection(db, "discussions"), orderBy("createdAt", "desc")), (snap) => {
+    discussions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderApprovedDiscussions();
+    if (user) renderDiscussionQueue();
+    syncHeaderContext();
+  });
+}
+subscribeDiscussions();
+
+function openDiscussionPage() {
+  setViewMode("discussion", { state: { page: "diskusi" }, url: "?page=diskusi" });
+  renderApprovedDiscussions();
+}
+function renderApprovedDiscussions() {
+  const box = document.getElementById("discussion-approved-list");
+  const approved = discussions.filter(d => d.status === "approved");
+  box.innerHTML = approved.length ? approved.map(d => `
+    <div class="disc-card">
+      <div>
+        <div class="kicker">${esc(d.topic || "Diskusi")} • ${esc(d.asker || "Anonim")}</div>
+        <div class="prose" style="font-size:1.25rem; line-height:1.65; margin-top:4px;">${esc(d.question)}</div>
+      </div>
+    </div>
+  `).join("") : `<div class="muted-note">Belum ada topik diskusi yang disetujui.</div>`;
+}
+function renderDiscussionQueue() {
+  const box = document.getElementById("discussion-queue-list");
+  const pending = discussions.filter(d => d.status === "pending");
+  if (!pending.length) { box.innerHTML = `<div class="muted-note">Tidak ada pertanyaan menunggu.</div>`; return; }
+  box.innerHTML = pending.map(d => `
+    <div class="queue-item">
+      <div>
+        <strong>${esc(d.topic || "Diskusi")}</strong> <span class="muted-note">oleh ${esc(d.asker || "Anonim")}</span>
+        <div style="margin-top:4px;">${esc(d.question)}</div>
+      </div>
+      <div class="inline-actions">
+        <button type="button" class="solid dq-acc" data-id="${d.id}">Setujui</button>
+        <button type="button" class="link-btn dq-del" data-id="${d.id}" style="color:#b91c1c;">Hapus</button>
+      </div>
+    </div>
+  `).join("");
+  box.querySelectorAll(".dq-acc").forEach(b => b.onclick = () => updateDoc(doc(db, "discussions", b.dataset.id), { status: "approved" }));
+  box.querySelectorAll(".dq-del").forEach(b => b.onclick = () => deleteDoc(doc(db, "discussions", b.dataset.id)));
+}
+
+document.getElementById("disc-submit").onclick = async () => {
+  const btn = document.getElementById("disc-submit");
+  if (btn.disabled) return;
+  const asker = (document.getElementById("disc-name").value || "Anonim").trim();
+  const topic = (document.getElementById("disc-topic").value || "Umum").trim();
+  const question = document.getElementById("disc-question").value.trim();
+  if (question.length < 8) return toast("Pertanyaan minimal 8 karakter.");
+  btn.disabled = true; btn.textContent = "Mengirim...";
+  try {
+    await addDoc(collection(db, "discussions"), { asker, topic, question, status: "pending", createdAt: serverTimestamp() });
+    document.getElementById("disc-question").value = "";
+    document.getElementById("disc-feedback").textContent = "Terkirim. Menunggu tinjauan admin.";
+    toast("Pertanyaan dikirim untuk ditinjau.");
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = "Kirim Pertanyaan"; }
 };
+
+// Notifikasi terpisah tegas
+let readerNotifs = JSON.parse(localStorage.getItem("aa-notifs") || "[]");
+const pushReaderNotif = (item) => { readerNotifs = [item, ...readerNotifs].slice(0, 25); localStorage.setItem("aa-notifs", JSON.stringify(readerNotifs)); renderNotifs(); };
 function renderNotifs() {
   const items = user
     ? queue.filter(q => q.status === "pending").map(q => ({ id: q.id, type: "queue", title: q.code || q.id, preview: q.title || "Naskah baru", unread: true }))
@@ -319,7 +385,7 @@ function renderNotifs() {
   list.querySelectorAll(".notif-item").forEach(el => {
     el.onclick = () => {
       document.getElementById("notif-panel").classList.add("hidden");
-      if (el.dataset.type === "queue") { renderQueue(); setViewMode("queue"); }
+      if (el.dataset.type === "queue") { renderQueue(); renderDiscussionQueue(); setViewMode("queue"); }
       else {
         readerNotifs = readerNotifs.map(n => n.postId === el.dataset.id ? { ...n, read: true } : n);
         localStorage.setItem("aa-notifs", JSON.stringify(readerNotifs));
@@ -380,7 +446,7 @@ function subscribeQueue() {
   if (unsubQueue) { unsubQueue(); unsubQueue = null; }
   if (!user) { queue = []; initialQueue = false; syncHeaderContext(); renderNotifs(); return; }
   unsubQueue = onSnapshot(collection(db, "submissions"), (snap) => {
-    if (initialQueue) snap.docChanges().forEach(ch => { if (ch.type === "added" && ch.doc.data().status === "pending") toast(`Naskah baru masuk: ${ch.doc.data().title || ch.doc.id}`); });
+    if (initialQueue) snap.docChanges().forEach(ch => { if (ch.type === "added" && ch.doc.data().status === "pending") toast(`Naskah baru: ${ch.doc.data().title || ch.doc.id}`); });
     initialQueue = true;
     queue = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     syncHeaderContext(); renderNotifs();
@@ -405,7 +471,6 @@ function renderQueue() {
       </div>
     </div>
   `).join("");
-
   box.querySelectorAll(".q-load").forEach(b => b.onclick = () => {
     const item = queue.find(q => q.id === b.dataset.id); if (!item) return;
     editorCollapsed = false; activeSubmissionId = item.id; editingId = null;
@@ -417,22 +482,11 @@ function renderQueue() {
     postChapterMode.value = "auto"; postChapter.classList.add("hidden");
     postCat.value = item.category || "Puisi"; postStatus.value = "published";
     postTitle.value = item.title || ""; postBody.value = item.content || "";
-    syncHeaderContext();
-    document.getElementById("editor-panel").scrollIntoView({ behavior: "smooth" });
+    syncHeaderContext(); document.getElementById("editor-panel").scrollIntoView({ behavior: "smooth" });
   });
-  box.querySelectorAll(".q-rev").forEach(b => b.onclick = async () => {
-    const note = prompt("Catatan revisi:") || "Perlu revisi.";
-    await updateDoc(doc(db, "submissions", b.dataset.id), { status: "revision", reviewNote: note });
-  });
-  box.querySelectorAll(".q-rej").forEach(b => b.onclick = async () => {
-    const note = prompt("Alasan penolakan (opsional):") || "Belum sesuai terbitan.";
-    await updateDoc(doc(db, "submissions", b.dataset.id), { status: "rejected", reviewNote: note });
-  });
-  box.querySelectorAll(".q-del").forEach(b => b.onclick = async () => {
-    if (!confirm("Hapus tiket naskah ini?")) return;
-    await deleteDoc(doc(db, "submissions", b.dataset.id));
-    toast("Tiket dihapus.");
-  });
+  box.querySelectorAll(".q-rev").forEach(b => b.onclick = async () => { const note = prompt("Catatan revisi:") || "Perlu revisi."; await updateDoc(doc(db, "submissions", b.dataset.id), { status: "revision", reviewNote: note }); });
+  box.querySelectorAll(".q-rej").forEach(b => b.onclick = async () => { const note = prompt("Alasan penolakan:") || "Belum sesuai."; await updateDoc(doc(db, "submissions", b.dataset.id), { status: "rejected", reviewNote: note }); });
+  box.querySelectorAll(".q-del").forEach(b => b.onclick = async () => { if (confirm("Hapus tiket ini?")) await deleteDoc(doc(db, "submissions", b.dataset.id)); });
 }
 
 onAuthStateChanged(auth, (u) => {
@@ -442,8 +496,8 @@ onAuthStateChanged(auth, (u) => {
   document.getElementById("btn-logout").classList.toggle("hidden", !u);
   document.getElementById("tab-review").classList.toggle("hidden", !u);
   if (!u && catFilter === "Tinjauan") catFilter = "Semua";
-  if (!u && viewMode === "queue") setViewMode("toc");
-  syncHeaderContext(); subscribeQueue(); renderAuthorStrip(); renderTOC(); renderNotifs();
+  if (!u && viewMode === "queue") setViewMode("cover");
+  syncHeaderContext(); subscribeQueue(); renderDiscussionQueue(); renderAuthorStrip(); renderTOC(); renderNotifs();
   if (initialPosts) syncFromUrl();
 });
 
@@ -467,8 +521,7 @@ function getAutoChapter(publishedPosts) {
 }
 
 document.getElementById("btn-compact-bab").onclick = async () => {
-  if (!user) return;
-  if (!confirm("Susun ulang karya terbit agar setiap Jilid terisi maksimal 4 sub-bab?")) return;
+  if (!user || !confirm("Rapikan kuota setiap jilid menjadi maksimal 4 karya?")) return;
   const ordered = [...posts].filter(isPublicPost).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
   for (let i = 0; i < ordered.length; i++) {
     const target = `Jilid ${toRoman(Math.floor(i / CHAPTER_QUOTA) + 1)}`;
@@ -478,32 +531,32 @@ document.getElementById("btn-compact-bab").onclick = async () => {
 };
 
 document.getElementById("btn-publish").onclick = async () => {
+  const btn = document.getElementById("btn-publish");
+  if (btn.disabled) return;
   const content = postBody.value.trim();
   if (!content) return toast("Isi karya belum diisi.");
+  btn.disabled = true; btn.textContent = "Menyimpan...";
   const status = postStatus.value;
   const pool = posts.filter(p => isPublicPost(p) && p.id !== editingId);
   const chapter = postChapterMode.value === "custom" ? (postChapter.value || getAutoChapter(pool)).trim() : getAutoChapter(pool);
   const payload = {
-    author: (postAuthor.value || "Anonim").trim(),
-    instagram: normIg(postIg.value),
-    status, chapter, category: postCat.value,
-    title: postTitle.value.trim(), content,
-    paperStyle: draftPaper.style || "default",
-    paperImage: draftPaper.image || "",
-    pinned: postPinned.checked
+    author: (postAuthor.value || "Anonim").trim(), instagram: normIg(postIg.value),
+    status, chapter, category: postCat.value, title: postTitle.value.trim(), content,
+    paperStyle: draftPaper.style || "default", paperImage: draftPaper.image || "", pinned: postPinned.checked
   };
   try {
     if (editingId) await updateDoc(doc(db, "posts", editingId), payload);
     else await addDoc(collection(db, "posts"), { ...payload, views: 0, shares: 0, createdAt: serverTimestamp() });
     if (activeSubmissionId && status === "published") await updateDoc(doc(db, "submissions", activeSubmissionId), { status: "approved", reviewNote: `Terbit di ${chapter}.` });
-  } catch (e) { return toast(e.message); }
-  editingId = null; activeSubmissionId = null; draftPaper = { style: "default", image: "" };
-  mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper);
-  [postAuthor, postIg, postChapter, postTitle, postBody].forEach(el => el.value = "");
-  postChapterMode.value = "auto"; postChapter.classList.add("hidden"); postPinned.checked = false;
-  document.getElementById("btn-cancel-edit").classList.add("hidden");
-  document.getElementById("editor-heading").textContent = "Meja Redaksi";
-  toast(status === "review" ? "Disimpan ke Tinjauan." : `Terbit di ${chapter}.`);
+    editingId = null; activeSubmissionId = null; draftPaper = { style: "default", image: "" };
+    mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper);
+    [postAuthor, postIg, postChapter, postTitle, postBody].forEach(el => el.value = "");
+    postChapterMode.value = "auto"; postChapter.classList.add("hidden"); postPinned.checked = false;
+    document.getElementById("btn-cancel-edit").classList.add("hidden");
+    document.getElementById("editor-heading").textContent = "Meja Redaksi";
+    toast(status === "review" ? "Disimpan ke Tinjauan." : `Terbit di ${chapter}.`);
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = "Simpan Karya"; }
 };
 
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
@@ -544,9 +597,7 @@ function openAuthorSummary(authorName) {
       </div>
     `).join("") : `<div class="muted-note">Belum ada karya.</div>`}
   `;
-  document.querySelectorAll(".author-work-item h3").forEach(h => {
-    h.onclick = () => { const p = posts.find(x => x.id === h.dataset.id); if (p) openBook(p); };
-  });
+  document.querySelectorAll(".author-work-item h3").forEach(h => { h.onclick = () => { const p = posts.find(x => x.id === h.dataset.id); if (p) openBook(p); }; });
 }
 
 const getBM = () => JSON.parse(localStorage.getItem("aa-bm") || "[]");
@@ -562,6 +613,9 @@ onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) 
     });
   }
   posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const pubCount = posts.filter(isPublicPost).length;
+  const jilidCount = Math.max(1, Math.ceil(pubCount / CHAPTER_QUOTA));
+  document.getElementById("cover-stats").textContent = `${pubCount} karya terbit • ${jilidCount} jilid`;
   document.getElementById("chapter-suggestions").innerHTML = [...new Set(posts.map(p => p.chapter).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("");
   renderAuthorStrip(); renderTOC(); renderNotifs();
   if (!initialPosts) { initialPosts = true; if (authReady) syncFromUrl(); }
@@ -569,13 +623,13 @@ onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) 
 
 function syncFromUrl() {
   const params = new URLSearchParams(location.search);
-  const author = params.get("author");
-  const page = params.get("page");
-  const view = params.get("view");
+  const author = params.get("author"); const page = params.get("page"); const view = params.get("view");
   if (author) { openAuthorSummary(author); return; }
   if (page === "kirim" || page === "panduan") { showSubmitPage(); return; }
   if (page === "prakata") { document.getElementById("btn-preface").click(); return; }
-  if (view === "queue" && user) { renderQueue(); setViewMode("queue"); return; }
+  if (page === "diskusi") { openDiscussionPage(); return; }
+  if (view === "toc") { renderTOC(); setViewMode("toc"); return; }
+  if (view === "queue" && user) { renderQueue(); renderDiscussionQueue(); setViewMode("queue"); return; }
   const qId = params.get("id");
   if (!qId) return;
   const found = posts.find(p => p.id === qId && (user || isPublicPost(p)));
@@ -585,7 +639,7 @@ function syncFromUrl() {
 window.addEventListener("popstate", () => {
   if (!posts.length) return;
   const p = new URLSearchParams(location.search);
-  if (!p.get("id") && !p.get("page") && !p.get("view") && !p.get("author")) { backToTOC(false); return; }
+  if (!p.get("id") && !p.get("page") && !p.get("view") && !p.get("author")) { setViewMode("cover"); return; }
   syncFromUrl();
 });
 
@@ -676,8 +730,7 @@ function startEdit(p) {
   postChapterMode.value = "custom"; postChapter.classList.remove("hidden"); postChapter.value = p.chapter || "";
   postCat.value = p.category || "Puisi"; postStatus.value = p.status || "published";
   postTitle.value = p.title || ""; postBody.value = p.content || ""; postPinned.checked = !!p.pinned;
-  syncHeaderContext();
-  document.getElementById("editor-panel").scrollIntoView({ behavior: "smooth" });
+  syncHeaderContext(); document.getElementById("editor-panel").scrollIntoView({ behavior: "smooth" });
 }
 document.getElementById("btn-cancel-edit").onclick = () => { editingId = null; activeSubmissionId = null; draftPaper = { style: "default", image: "" }; mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper); document.getElementById("btn-cancel-edit").classList.add("hidden"); document.getElementById("editor-heading").textContent = "Meja Redaksi"; };
 
@@ -687,8 +740,7 @@ function syncReaderMenu() {
   wrap.classList.remove("hidden");
   wrap.innerHTML = `<button type="button" class="link-btn menu-trigger" id="r-dots">•••</button>`;
   document.getElementById("r-dots").onclick = (e) => {
-    e.stopPropagation();
-    const p = currentPost;
+    e.stopPropagation(); const p = currentPost;
     openFloatingMenu(e.currentTarget, [
       { label: "Sunting", onClick: () => startEdit(p) },
       { label: p.pinned ? "Lepas pin" : "Sematkan", onClick: () => updateDoc(doc(db, "posts", p.id), { pinned: !p.pinned }) },
@@ -707,17 +759,14 @@ document.getElementById("cancel-reply").onclick = () => { replyTarget = null; do
 
 document.getElementById("c-send").onclick = async () => {
   if (!currentPost) return;
-  const name = document.getElementById("c-name").value.trim();
-  const text = document.getElementById("c-text").value.trim();
+  const name = document.getElementById("c-name").value.trim(); const text = document.getElementById("c-text").value.trim();
   if (!name || !text) return toast("Isi nama dan catatan.");
-  await addDoc(collection(db, "posts", currentPost.id, "comments"), {
-    name, text, parentId: replyTarget?.id || null, replyTo: replyTarget?.name || "", isAuthor: !!user, createdAt: serverTimestamp()
-  });
+  await addDoc(collection(db, "posts", currentPost.id, "comments"), { name, text, parentId: replyTarget?.id || null, replyTo: replyTarget?.name || "", isAuthor: !!user, createdAt: serverTimestamp() });
   document.getElementById("c-text").value = ""; replyTarget = null; document.getElementById("reply-bar").classList.add("hidden");
 };
 
 async function openBook(post) {
-  currentPost = post; replyTarget = null; initialComments = false;
+  currentPost = post; replyTarget = null;
   localStorage.setItem("aa-last-post", post.id);
   setViewMode("reader", { state: { id: post.id }, url: `?id=${post.id}` });
 
@@ -732,10 +781,8 @@ async function openBook(post) {
   syncBM(); bmBtn.onclick = () => { const list = getBM(); localStorage.setItem("aa-bm", JSON.stringify(list.includes(post.id) ? list.filter(x => x !== post.id) : [...list, post.id])); syncBM(); };
 
   const idx = flatList.findIndex(x => x.id === post.id);
-  const prev = idx > 0 ? flatList[idx - 1] : null;
-  const next = idx >= 0 && idx < flatList.length - 1 ? flatList[idx + 1] : null;
-  const author = (post.author || "Anonim").trim();
-  const ig = normIg(post.instagram);
+  const prev = idx > 0 ? flatList[idx - 1] : null; const next = idx >= 0 && idx < flatList.length - 1 ? flatList[idx + 1] : null;
+  const author = (post.author || "Anonim").trim(); const ig = normIg(post.instagram);
 
   spread.innerHTML = `
     <div class="kicker">${esc(post.chapter || "Jilid")} • ${esc(post.category || "")}</div>
@@ -747,8 +794,8 @@ async function openBook(post) {
     </div>
     <div class="prose">${esc(post.content)}</div>
     <div class="pager">
-      <button type="button" id="prev-chap" ${prev ? "" : "disabled"}>← Sebelumnya</button>
-      <button type="button" id="next-chap" ${next ? "" : "disabled"}>Berikutnya →</button>
+      <button type="button" id="prev-chap" ${prev ? "" : "disabled"}>← Halaman sebelumnya</button>
+      <button type="button" id="next-chap" ${next ? "" : "disabled"}>Halaman berikutnya →</button>
     </div>
   `;
   document.getElementById("open-author-page").onclick = () => openAuthorSummary(author);
@@ -757,7 +804,6 @@ async function openBook(post) {
   document.getElementById("btn-share").onclick = () => openShare(post);
 
   unsubComments = onSnapshot(query(collection(db, "posts", post.id, "comments"), orderBy("createdAt", "asc")), (snap) => {
-    initialComments = true;
     comments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     document.getElementById("toolbar-c-count").textContent = String(comments.length);
     renderComments();
@@ -818,7 +864,7 @@ async function buildShareCard(post) {
 
 function backToTOC(updateUrl = true) {
   authorFilter = "";
-  setViewMode("toc", updateUrl ? { state: {}, url: location.pathname } : null);
+  setViewMode("toc", updateUrl ? { state: { view: "toc" }, url: "?view=toc" } : null);
   renderAuthorStrip(); renderTOC();
 }
 document.getElementById("btn-back").onclick = () => backToTOC(true);
