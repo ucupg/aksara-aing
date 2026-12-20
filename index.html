@@ -22,7 +22,7 @@
         <div class="sub">Kurasi satu karya per terbitan • kuota 4 sub-bab per bab</div>
       </div>
       <div class="actions">
-        <button id="btn-guide">Panduan Penerbitan</button>
+        <button id="btn-guide">Kirim Naskah</button>
         <button id="btn-preface">Prakata</button>
         <button id="btn-mood">Latar</button>
         <button id="btn-notif">Notif <span id="notif-dot" class="notif-dot hidden"></span></button>
@@ -61,6 +61,14 @@
         </div>
       </div>
       <div id="admin-msg" style="font-size:0.82rem; color:var(--accent); margin-bottom:8px;"></div>
+
+      <div id="queue-box" class="queue-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <strong style="font-size:0.9rem;">Antrean Naskah Masuk (<span id="queue-count">0</span>)</strong>
+          <span class="sub" style="margin:0;">Klik muat untuk meninjau &amp; menerbitkan</span>
+        </div>
+        <div id="queue-list" class="queue-list">Memuat antrean...</div>
+      </div>
 
       <div class="form-grid">
         <input id="post-author" type="text" placeholder="Nama Penulis / Pena">
@@ -119,6 +127,8 @@
         <input id="search-input" class="search" type="search" placeholder="Cari bab, judul, penulis...">
       </div>
     </div>
+
+    <div id="author-strip" class="author-strip hidden"></div>
 
     <div id="book-grid" class="book-grid">
       <aside id="toc-list" class="toc-book">Memuat daftar isi...</aside>
