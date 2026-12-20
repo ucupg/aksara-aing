@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Aksara-Aing — Daftar Isi Buku</title>
+  <title>Aksara-Aing — Imprint Karya Tunggal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -40,9 +40,8 @@
       color: var(--ink); font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
       transition: background-color 0.35s, color 0.35s;
     }
-    .shell { max-width: 900px; margin: 0 auto; padding: 20px 16px 64px; }
+    .shell { max-width: 1040px; margin: 0 auto; padding: 20px 16px 64px; }
 
-    /* Sampul & Navigasi Buku */
     .masthead {
       background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
       padding: 24px 26px; box-shadow: var(--shadow);
@@ -50,28 +49,30 @@
       gap: 14px; margin-bottom: 18px;
     }
     .eyebrow { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; color: var(--accent); }
-    .masthead h1 { font-family: 'Cormorant Garamond', serif; font-size: clamp(2rem, 5vw, 2.9rem); margin: 2px 0 0; line-height: 0.96; user-select: none; }
+    .title-wrap { display: inline-flex; align-items: center; gap: 8px; }
+    .masthead h1 { font-family: 'Cormorant Garamond', serif; font-size: clamp(2rem, 5vw, 2.9rem); margin: 2px 0 0; line-height: 0.96; user-select: none; cursor: pointer; }
+    .tap-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(0.6); transition: opacity 0.18s, transform 0.18s; }
+    .tap-pulse.active { opacity: 1; transform: scale(1.25); }
     .sub { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: relative; }
 
-    button {
+    button, .wa-btn {
       font-family: inherit; font-size: 0.82rem; font-weight: 600; padding: 8px 14px;
       border-radius: 999px; border: 1px solid var(--line); background: var(--surface-soft);
-      color: var(--ink); cursor: pointer; white-space: nowrap;
+      color: var(--ink); cursor: pointer; white-space: nowrap; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
     }
-    button:hover { border-color: var(--accent); color: var(--accent); }
+    button:hover, .wa-btn:hover { border-color: var(--accent); color: var(--accent); }
     button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
     button.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
     button.ghost { border: none; background: transparent; padding: 4px 8px; color: var(--muted); }
 
-    /* Toast halus di dalam app */
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
       background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px;
       font-size: 0.82rem; z-index: 300; box-shadow: 0 12px 28px rgba(0,0,0,0.28);
     }
 
-    /* Notif Popover */
     .notif-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 4px; }
     .notif-panel {
       position: absolute; right: 0; top: 46px; width: 330px; max-height: 68vh; overflow-y: auto;
@@ -81,33 +82,43 @@
     .notif-item { padding: 10px; border-radius: 10px; background: var(--surface-soft); margin-bottom: 6px; font-size: 0.8rem; cursor: pointer; }
     .notif-item.unread { background: var(--accent-soft); }
 
-    /* Daftar Isi Buku (TOC) */
-    .toc-bar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 10px; margin-bottom: 16px;
-    }
+    .toc-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
     .tabs { display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding-bottom: 4px; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
     .tab { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 0.8rem; flex-shrink: 0; }
     .tab.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
     .search { width: 220px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 0.84rem; margin: 0; }
 
-    .toc-book {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
-      box-shadow: var(--shadow); overflow: hidden;
+    .book-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    @media (min-width: 920px) {
+      .book-grid.has-spread { grid-template-columns: 360px 1fr; align-items: start; }
     }
-    .toc-row {
-      display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center;
-      padding: 18px 22px; border-bottom: 1px solid var(--line); cursor: pointer; position: relative;
-    }
-    .toc-row:last-child { border-bottom: none; }
-    .toc-row:hover { background: var(--surface-soft); }
-    .chap-no { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 700; color: var(--accent); }
-    .chap-title { font-family: 'Cormorant Garamond', serif; font-size: 1.45rem; font-weight: 700; margin: 2px 0; }
-    .chap-meta { font-size: 0.76rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; }
-    .toc-thumb { width: 68px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
 
-    /* Menu Titik Tiga (•••) */
+    .toc-book { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
+    .chapter-box { border-bottom: 1px solid var(--line); }
+    .chapter-box:last-child { border-bottom: none; }
+    .chapter-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 16px 20px; background: var(--surface-soft); cursor: pointer;
+    }
+    .chapter-title { font-family: 'Cormorant Garamond', serif; font-size: 1.45rem; font-weight: 700; margin: 0; }
+    .chapter-count { font-size: 0.74rem; color: var(--muted); }
+    .sub-row {
+      display: grid; grid-template-columns: 54px 1fr auto; gap: 12px; align-items: center;
+      padding: 14px 20px; border-top: 1px dashed var(--line); cursor: pointer;
+    }
+    .sub-row:hover { background: var(--accent-soft); }
+    .sub-no { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: var(--accent); font-size: 1.15rem; }
+    .sub-title { font-family: 'Cormorant Garamond', serif; font-size: 1.28rem; font-weight: 700; }
+    .sub-meta { font-size: 0.74rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+    .toc-thumb { width: 56px; height: 42px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+    .editorial-box { padding: 34px 26px; text-align: center; }
+    .editorial-box blockquote {
+      font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 1.45rem;
+      margin: 0 auto 12px; max-width: 540px; color: var(--ink);
+    }
+
     .menu-wrap { position: relative; }
     .menu-pop {
       position: absolute; right: 0; top: 34px; min-width: 150px;
@@ -117,34 +128,26 @@
     .menu-pop button { width: 100%; text-align: left; border: none; border-radius: 8px; background: transparent; padding: 8px 12px; }
     .menu-pop button:hover { background: var(--accent-soft); color: var(--accent); }
 
-    /* Halaman Buku */
-    .book-spread {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
-      padding: clamp(22px, 5vw, 48px); box-shadow: var(--shadow);
-    }
-    .book-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.9rem, 5.5vw, 2.8rem); margin: 10px 0 6px; line-height: 1.1; }
-    .media-frame {
-      width: 100%; max-height: 360px; border-radius: 14px; overflow: hidden;
-      margin: 18px 0; border: 1px solid var(--line); background: var(--surface-soft);
-    }
+    .book-spread { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: clamp(22px, 5vw, 44px); box-shadow: var(--shadow); }
+    .book-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.9rem, 5vw, 2.7rem); margin: 8px 0 6px; line-height: 1.1; }
+    .media-frame { width: 100%; max-height: 360px; border-radius: 14px; overflow: hidden; margin: 18px 0; border: 1px solid var(--line); background: var(--surface-soft); }
     .media-frame img { width: 100%; max-height: 360px; object-fit: contain; display: block; }
     .media-frame video { width: 100%; max-height: 380px; display: block; }
-    .book-body { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.2rem, 4vw, 1.42rem); line-height: 1.82; white-space: pre-wrap; margin-top: 18px; }
-    .pager { display: flex; justify-content: space-between; gap: 10px; margin-top: 28px; padding-top: 18px; border-top: 1px dashed var(--line); }
+    .book-body { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.2rem, 3.8vw, 1.42rem); line-height: 1.82; white-space: pre-wrap; margin-top: 18px; }
+    .pager { display: flex; justify-content: space-between; gap: 10px; margin-top: 26px; padding-top: 18px; border-top: 1px dashed var(--line); }
 
-    /* Panel Admin & Login */
+    .margin-note { margin-top: 22px; padding: 14px 16px; border-radius: 14px; background: var(--surface-soft); border: 1px solid var(--line); }
+
     .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin-bottom: 18px; box-shadow: var(--shadow); }
     input, textarea, select { width: 100%; padding: 11px 14px; margin-bottom: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-family: inherit; font-size: 16px; }
-    textarea { min-height: 130px; resize: vertical; }
+    textarea { min-height: 120px; resize: vertical; }
 
-    /* Komentar */
-    .thread { margin-top: 32px; padding-top: 22px; border-top: 1px solid var(--line); }
+    .thread { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line); }
     .comment { padding: 12px 14px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; }
     .replies { margin-left: 14px; padding-left: 12px; border-left: 2px solid var(--accent); margin-top: 8px; }
     .pill { font-size: 0.66rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: #fff; margin-left: 6px; }
     .mention { color: var(--accent); font-weight: 700; }
 
-    /* Modal Share */
     .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 220; display: flex; align-items: center; justify-content: center; padding: 16px; }
     .modal { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; width: 100%; max-width: 390px; }
     .modal button { width: 100%; text-align: left; border-radius: 12px; padding: 12px 14px; margin-top: 8px; display: flex; justify-content: space-between; }
@@ -154,12 +157,11 @@
 
     @media (max-width: 640px) {
       .masthead { flex-direction: column; align-items: stretch; padding: 18px; }
-      .actions button { flex: 1 1 auto; }
+      .actions button, .actions .wa-btn { flex: 1 1 auto; justify-content: center; }
       .notif-panel { position: fixed; top: 70px; left: 12px; right: 12px; width: auto; }
       .toc-bar { flex-direction: column; align-items: stretch; }
       .search { width: 100%; }
-      .toc-row { grid-template-columns: 44px 1fr auto; padding: 14px 16px; gap: 10px; }
-      .toc-thumb { width: 52px; height: 42px; }
+      .sub-row { grid-template-columns: 44px 1fr auto; padding: 12px 16px; gap: 8px; }
     }
   </style>
 </head>
@@ -167,11 +169,21 @@
   <div class="shell">
     <header class="masthead">
       <div>
-        <div class="eyebrow" id="mood-label">Edisi Buku • Waktu Otomatis</div>
-        <h1 id="brand-title">Aksara-Aing</h1>
-        <div class="sub">Daftar isi puisi, cerpen, catatan, &amp; diskusi</div>
+        <div class="eyebrow" id="mood-label">Imprint Karya Tunggal • Waktu Otomatis</div>
+        <div class="title-wrap">
+          <h1 id="brand-title">Aksara-Aing</h1>
+          <span id="tap-pulse" class="tap-pulse"></span>
+        </div>
+        <div class="sub">Kurasi satu karya per terbitan • bab, sub-bab, &amp; diskusi</div>
       </div>
       <div class="actions">
+        <a id="btn-wa-submit" class="wa-btn" target="_blank" rel="noopener" aria-label="Ajukan karya via WhatsApp">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M20.52 3.48A11.82 11.82 0 0 0 12.07 0C5.5 0 .16 5.34.16 11.91c0 2.1.55 4.15 1.6 5.96L0 24l6.3-1.65a11.87 11.87 0 0 0 5.77 1.47h.01c6.57 0 11.91-5.34 11.91-11.91 0-3.18-1.24-6.17-3.47-8.43ZM12.08 21.8a9.86 9.86 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.9 7c0 5.45-4.44 9.89-9.87 9.89Zm5.43-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.05 1.02-1.05 2.5s1.07 2.9 1.22 3.1c.15.2 2.1 3.21 5.1 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.89.12.58-.09 1.76-.72 2.01-1.41.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z"/>
+          </svg>
+          <span>Terbitkan Karya</span>
+        </a>
+        <button id="btn-preface">Prakata</button>
         <button id="btn-mood">Latar</button>
         <button id="btn-notif">Notif <span id="notif-dot" class="notif-dot hidden"></span></button>
         <button id="btn-logout" class="hidden">Logout</button>
@@ -201,7 +213,7 @@
     </section>
 
     <section id="editor-panel" class="panel hidden">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
         <h3 id="editor-heading" style="margin:0;">Lembaran Baru</h3>
         <div style="display:flex; gap:8px;">
           <button id="btn-reset-pw-admin" type="button">Ganti Sandi (Email)</button>
@@ -209,13 +221,21 @@
         </div>
       </div>
       <div id="admin-msg" style="font-size:0.82rem; color:var(--accent); margin-bottom:8px;"></div>
-      <select id="post-cat">
-        <option value="Puisi">Puisi</option>
-        <option value="Cerpen">Cerpen</option>
-        <option value="Catatan">Catatan</option>
-        <option value="Diskusi">Diskusi</option>
-      </select>
-      <input id="post-title" type="text" placeholder="Judul bab / karya">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
+        <input id="post-chapter" type="text" list="chapter-suggestions" placeholder="Nama Bab (mis. Malam &amp; Sunyi)">
+        <datalist id="chapter-suggestions">
+          <option value="Malam &amp; Sunyi">
+          <option value="Fragmen Kota">
+          <option value="Tanya Jawab">
+        </datalist>
+        <select id="post-cat">
+          <option value="Puisi">Puisi</option>
+          <option value="Cerpen">Cerpen</option>
+          <option value="Catatan">Catatan</option>
+          <option value="Diskusi">Diskusi</option>
+        </select>
+      </div>
+      <input id="post-title" type="text" placeholder="Judul sub-bab / karya">
       <textarea id="post-body" placeholder="Tulis isi lembaran..."></textarea>
       <div style="background:var(--surface-soft); border:1.5px dashed var(--line); border-radius:12px; padding:12px; margin-bottom:12px;">
         <input id="file-picker" type="file" accept="image/*,video/*" style="margin-bottom:6px;">
@@ -223,43 +243,44 @@
         <div id="upload-preview" style="margin-top:8px;"></div>
       </div>
       <label style="display:flex; gap:8px; align-items:center; font-size:0.85rem; margin-bottom:12px;">
-        <input id="post-pinned" type="checkbox" style="width:auto; margin:0;"> Sematkan di daftar isi
+        <input id="post-pinned" type="checkbox" style="width:auto; margin:0;"> Sematkan di atas bab
       </label>
       <button id="btn-publish" class="accent" style="width:100%;">Simpan ke Buku</button>
     </section>
 
-    <main id="toc-view">
-      <div class="toc-bar">
-        <div class="tabs">
-          <button class="tab active" data-cat="Semua">Daftar Isi</button>
-          <button class="tab" data-cat="Puisi">Puisi</button>
-          <button class="tab" data-cat="Cerpen">Cerpen</button>
-          <button class="tab" data-cat="Catatan">Catatan</button>
-          <button class="tab" data-cat="Diskusi">Diskusi</button>
-          <button class="tab" data-cat="Pita">Pita ★</button>
-        </div>
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <button id="btn-continue" class="hidden">Lanjut Baca</button>
-          <input id="search-input" class="search" type="search" placeholder="Cari bab...">
-        </div>
+    <div class="toc-bar">
+      <div class="tabs">
+        <button class="tab active" data-cat="Semua">Daftar Isi</button>
+        <button class="tab" data-cat="Puisi">Puisi</button>
+        <button class="tab" data-cat="Cerpen">Cerpen</button>
+        <button class="tab" data-cat="Catatan">Catatan</button>
+        <button class="tab" data-cat="Diskusi">Diskusi</button>
+        <button class="tab" data-cat="Pita">Pita ★</button>
       </div>
-      <div id="toc-list" class="toc-book">Memuat daftar isi...</div>
-    </main>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button id="btn-continue" class="hidden">Lanjut Baca</button>
+        <input id="search-input" class="search" type="search" placeholder="Cari bab / sub-bab...">
+      </div>
+    </div>
 
-    <section id="book-view" class="hidden">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
-        <button id="btn-back">← Daftar Isi</button>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <button id="btn-share" class="accent">Bagikan</button>
-          <button id="btn-bookmark">Pita ★</button>
-          <div id="reader-menu-wrap" class="menu-wrap hidden"></div>
+    <div id="book-grid" class="book-grid">
+      <aside id="toc-list" class="toc-book">Memuat daftar isi...</aside>
+
+      <section id="book-pane" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <button id="btn-back">← Tutup Halaman</button>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button id="btn-share" class="accent">Bagikan</button>
+            <button id="btn-bookmark">Pita ★</button>
+            <div id="reader-menu-wrap" class="menu-wrap hidden"></div>
+          </div>
         </div>
-      </div>
-      <article id="book-spread" class="book-spread"></article>
-    </section>
+        <article id="book-spread" class="book-spread"></article>
+      </section>
+    </div>
 
     <footer>
-      <span>Aksara-Aing • Jilid Mandiri</span>
+      <span>Aksara-Aing • Imprint Karya Tunggal</span>
       <button id="btn-login-open" class="ghost">Penulis</button>
     </footer>
   </div>
@@ -287,6 +308,7 @@
     } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
     const RESET_EMAIL = "chananepharaim05@gmail.com";
+    const WA_NUMBER = "6285723060572";
     const CLOUDINARY_CLOUD = "";
     const CLOUDINARY_PRESET = "";
 
@@ -304,10 +326,11 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    let user = null, posts = [], filteredPosts = [], comments = [];
+    let user = null, posts = [], flatList = [], comments = [];
     let catFilter = "Semua", searchTerm = "", editingId = null, uploadedMedia = { url: "", type: "" };
     let currentPost = null, replyTarget = null, unsubComments = null;
     let initialPosts = false, initialComments = false, openMenuId = null;
+    let collapsedChapters = JSON.parse(localStorage.getItem("aa-collapsed") || "{}");
 
     const toast = (msg) => {
       const el = document.getElementById("toast");
@@ -315,7 +338,25 @@
       clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add("hidden"), 2400);
     };
 
-    // Latar otomatis mengikuti jam + override manual
+    const syncWaLink = () => {
+      const activeCat = document.querySelector(".tab.active")?.dataset.cat;
+      const kategori = activeCat && !["Semua", "Pita"].includes(activeCat) ? activeCat : "Puisi / Cerpen / Catatan";
+      const text = [
+        "Halo Redaksi Aksara-Aing, saya ingin mengajukan 1 karya untuk dikurasi & diterbitkan:",
+        "",
+        "• Nama Pena: ",
+        `• Kategori: ${kategori}`,
+        "• Judul Karya: ",
+        "• Usulan Bab: ",
+        "• Catatan singkat / tautan naskah: ",
+        "",
+        "Terima kasih atas pertimbangannya."
+      ].join("\n");
+      const el = document.getElementById("btn-wa-submit");
+      if (el) el.href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
+    };
+    syncWaLink();
+
     const moods = ["auto", "morning", "noon", "dusk", "night"];
     const moodNames = { morning: "Pagi (05–10)", noon: "Siang (10–15)", dusk: "Senja (15–18)", night: "Malam (18–05)" };
     let moodMode = localStorage.getItem("aa-mood") || "auto";
@@ -325,17 +366,34 @@
       const active = moodMode === "auto" ? autoMood : moodMode;
       document.documentElement.setAttribute("data-mood", active);
       document.getElementById("mood-label").textContent =
-        moodMode === "auto" ? `Edisi Buku • Otomatis ${moodNames[autoMood]}` : `Edisi Buku • ${moodNames[active]}`;
+        moodMode === "auto" ? `Imprint Karya Tunggal • Otomatis ${moodNames[autoMood]}` : `Imprint Karya Tunggal • ${moodNames[active]}`;
     };
     applyMood();
     document.getElementById("btn-mood").onclick = () => {
       moodMode = moods[(moods.indexOf(moodMode) + 1) % moods.length];
-      localStorage.setItem("aa-mood", moodMode);
-      applyMood();
-      toast(moodMode === "auto" ? "Latar mengikuti jam" : `Latar: ${moodMode}`);
+      localStorage.setItem("aa-mood", moodMode); applyMood();
     };
 
-    // Notifikasi internal (tanpa paksa izin browser yang diblokir)
+    const showPreface = () => {
+      currentPost = null;
+      document.getElementById("book-pane").classList.remove("hidden");
+      document.getElementById("book-grid").classList.add("has-spread");
+      document.getElementById("reader-menu-wrap").classList.add("hidden");
+      document.getElementById("btn-share").classList.add("hidden");
+      document.getElementById("btn-bookmark").classList.add("hidden");
+      document.getElementById("book-spread").innerHTML = `
+        <div class="editorial-box">
+          <div class="eyebrow">Prakata Redaksi</div>
+          <h2 class="book-title">Imprint Satu Karya</h2>
+          <blockquote>“Penerbit mayor menerbitkan buku; Aksara-Aing mengkurasi satu karya yang layak berdiri sendiri.”</blockquote>
+          <p class="book-body" style="text-align:left; font-size:1.25rem;">
+            Setiap entri di sini diperlakukan seperti edisi tunggal: terikat dalam bab dan sub-bab, dilengkapi pita penanda, catatan pinggir pribadi, serta ruang diskusi. Ingin karyamu masuk katalog? Klik <strong>Terbitkan Karya</strong> untuk mengirim naskah langsung ke WhatsApp redaksi.
+          </p>
+        </div>
+      `;
+    };
+    document.getElementById("btn-preface").onclick = showPreface;
+
     const getNotifs = () => JSON.parse(localStorage.getItem("aa-notifs") || "[]");
     const pushNotif = (item) => {
       localStorage.setItem("aa-notifs", JSON.stringify([item, ...getNotifs()].slice(0, 30)));
@@ -367,28 +425,35 @@
     });
     renderNotifs();
 
-    // Auth + Logout senyap saat versi sandi berubah
     let lastAuthVer = localStorage.getItem("aa-auth-ver");
     onSnapshot(doc(db, "meta", "auth"), (snap) => {
       const ver = snap.exists() ? String(snap.data().version || "") : "";
       if (!ver) return;
-      if (lastAuthVer && lastAuthVer !== ver && auth.currentUser) {
-        signOut(auth);
-      }
-      lastAuthVer = ver;
-      localStorage.setItem("aa-auth-ver", ver);
+      if (lastAuthVer && lastAuthVer !== ver && auth.currentUser) signOut(auth);
+      lastAuthVer = ver; localStorage.setItem("aa-auth-ver", ver);
     });
 
     const loginPanel = document.getElementById("login-panel");
     const editorPanel = document.getElementById("editor-panel");
-    document.getElementById("btn-login-open").onclick = () => { loginPanel.classList.remove("hidden"); loginPanel.scrollIntoView({ behavior: "smooth" }); };
+    const openLogin = () => { loginPanel.classList.remove("hidden"); loginPanel.scrollIntoView({ behavior: "smooth" }); };
+    document.getElementById("btn-login-open").onclick = openLogin;
+
+    let taps = 0, tapTimer = null;
+    document.getElementById("brand-title").onclick = () => {
+      taps++;
+      const pulse = document.getElementById("tap-pulse");
+      pulse.classList.add("active");
+      setTimeout(() => pulse.classList.remove("active"), 180);
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { taps = 0; }, 1100);
+      if (taps >= 3 && !user) { taps = 0; openLogin(); }
+    };
+
     document.getElementById("btn-login-cancel").onclick = () => loginPanel.classList.add("hidden");
     document.getElementById("btn-logout").onclick = () => signOut(auth);
     document.getElementById("btn-login").onclick = async () => {
-      try {
-        await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
-        loginPanel.classList.add("hidden");
-      } catch (e) { document.getElementById("auth-msg").textContent = e.message; }
+      try { await signInWithEmailAndPassword(auth, email.value.trim(), password.value); loginPanel.classList.add("hidden"); }
+      catch (e) { document.getElementById("auth-msg").textContent = e.message; }
     };
     const triggerReset = async (outEl) => {
       try {
@@ -408,7 +473,6 @@
       renderTOC(); syncReaderMenu();
     });
 
-    // Upload galeri
     document.getElementById("file-picker").onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       const status = document.getElementById("upload-status");
@@ -450,14 +514,14 @@
       });
     }
 
-    // Publish / Edit
     document.getElementById("btn-publish").onclick = async () => {
-      const title = document.getElementById("post-title").value.trim();
+      const chapter = (document.getElementById("post-chapter").value || "Lembaran Awal").trim();
       const category = document.getElementById("post-cat").value;
+      const title = document.getElementById("post-title").value.trim();
       const content = document.getElementById("post-body").value.trim();
       const pinned = document.getElementById("post-pinned").checked;
       if (!content) return toast("Isi tulisan belum diisi.");
-      const payload = { title, category, content, pinned, mediaUrl: uploadedMedia.url || "", mediaType: uploadedMedia.type || "" };
+      const payload = { chapter, category, title, content, pinned, mediaUrl: uploadedMedia.url || "", mediaType: uploadedMedia.type || "" };
       if (editingId) await updateDoc(doc(db, "posts", editingId), payload);
       else await addDoc(collection(db, "posts"), { ...payload, views: 0, shares: 0, createdAt: serverTimestamp() });
       editingId = null; uploadedMedia = { url: "", type: "" };
@@ -465,13 +529,12 @@
       document.getElementById("post-pinned").checked = false;
       document.getElementById("upload-preview").innerHTML = "";
       document.getElementById("editor-heading").textContent = "Lembaran Baru";
-      toast("Tersimpan.");
+      toast("Tersimpan ke buku.");
     };
 
-    // Filter & Cari
     document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
       document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
-      t.classList.add("active"); catFilter = t.dataset.cat; renderTOC();
+      t.classList.add("active"); catFilter = t.dataset.cat; syncWaLink(); renderTOC();
     });
     document.getElementById("search-input").oninput = (e) => { searchTerm = e.target.value.toLowerCase().trim(); renderTOC(); };
 
@@ -483,12 +546,11 @@
         snap.docChanges().forEach(ch => {
           if (ch.type === "added") {
             const p = { id: ch.doc.id, ...ch.doc.data() };
-            pushNotif({ postId: p.id, title: `Bab Baru: ${p.title || p.category}`, preview: (p.content || "").slice(0, 65), ts: Date.now(), read: false });
+            pushNotif({ postId: p.id, title: `Sub-bab Baru: ${p.title || p.category}`, preview: (p.content || "").slice(0, 65), ts: Date.now(), read: false });
           }
         });
       }
       posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      posts.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
       renderTOC();
       if (!initialPosts) {
         initialPosts = true;
@@ -498,50 +560,110 @@
       }
     });
 
+    function buildChapters(items) {
+      const map = new Map();
+      const sorted = [...items].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+      for (const p of sorted) {
+        const ch = (p.chapter || p.category || "Lembaran Awal").trim();
+        if (!map.has(ch)) map.set(ch, []);
+        map.get(ch).push(p);
+      }
+      return [...map.entries()].map(([name, subs], idx) => ({
+        name,
+        roman: toRoman(idx + 1),
+        chapterNum: idx + 1,
+        subs: subs.map((s, sIdx) => ({ ...s, code: `${idx + 1}.${sIdx + 1}` }))
+      }));
+    }
+
     function renderTOC() {
       const bm = getBM();
-      filteredPosts = posts.filter(p => {
+      const filtered = posts.filter(p => {
         const okCat = catFilter === "Semua" ? true : catFilter === "Pita" ? bm.includes(p.id) : p.category === catFilter;
-        const okSearch = !searchTerm || (p.title || "").toLowerCase().includes(searchTerm) || (p.content || "").toLowerCase().includes(searchTerm);
+        const okSearch = !searchTerm
+          || (p.title || "").toLowerCase().includes(searchTerm)
+          || (p.chapter || "").toLowerCase().includes(searchTerm)
+          || (p.content || "").toLowerCase().includes(searchTerm);
         return okCat && okSearch;
       });
+
+      const chapters = buildChapters(filtered);
+      flatList = chapters.flatMap(c => c.subs);
+
       const contBtn = document.getElementById("btn-continue");
       const lastPost = posts.find(p => p.id === lastId);
       contBtn.classList.toggle("hidden", !lastPost);
       contBtn.onclick = () => lastPost && openBook(lastPost);
 
       const list = document.getElementById("toc-list");
-      if (!filteredPosts.length) { list.innerHTML = `<div style="padding:36px; text-align:center; color:var(--muted);">Belum ada bab.</div>`; return; }
+      if (!chapters.length) {
+        const quotes = {
+          Cerpen: "“Cerpen pertama di imprint ini belum dijilid.”",
+          Catatan: "“Catatan pinggir belum sempat disalin.”",
+          Diskusi: "“Pertanyaan diskusi belum dibuka di bab ini.”",
+          Pita: "“Belum ada halaman yang disematkan pita.”"
+        };
+        list.innerHTML = `
+          <div class="editorial-box">
+            <blockquote>${quotes[catFilter] || "“Halaman daftar isi masih lengang.”"}</blockquote>
+            <div class="sub">Pilih tab lain atau kembali ke Daftar Isi utama.</div>
+          </div>`;
+        return;
+      }
 
-      list.innerHTML = filteredPosts.map((p, i) => `
-        <div class="toc-row" data-id="${p.id}">
-          <div class="chap-no">Bab ${i + 1}</div>
-          <div>
-            <div class="eyebrow">${esc(p.category || "Tulisan")} ${p.pinned ? "• Disematkan" : ""}</div>
-            <div class="chap-title">${esc(p.title || "Tanpa Judul")}</div>
-            <div class="chap-meta">
-              <span>${timeAgo(p.createdAt)}</span>
-              <span>👁 ${p.views || 0}</span>
-              <span>↗ ${p.shares || 0}</span>
+      list.innerHTML = chapters.map(ch => {
+        const isCollapsed = !!collapsedChapters[ch.name];
+        return `
+          <div class="chapter-box">
+            <div class="chapter-head" data-ch="${esc(ch.name)}">
+              <div>
+                <div class="eyebrow">Bab ${ch.roman}</div>
+                <div class="chapter-title">${esc(ch.name)}</div>
+              </div>
+              <div class="chapter-count">${ch.subs.length} sub-bab ${isCollapsed ? "▸" : "▾"}</div>
+            </div>
+            <div class="${isCollapsed ? "hidden" : ""}">
+              ${ch.subs.map(s => `
+                <div class="sub-row" data-id="${s.id}">
+                  <div class="sub-no">${s.code}</div>
+                  <div>
+                    <div class="sub-title">${esc(s.title || "Tanpa Judul")} ${s.pinned ? `<span class="pill">Pin</span>` : ""}</div>
+                    <div class="sub-meta">
+                      <span>${esc(s.category || "Tulisan")}</span>
+                      <span>${timeAgo(s.createdAt)}</span>
+                      <span>👁 ${s.views || 0}</span>
+                      <span>↗ ${s.shares || 0}</span>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    ${s.mediaUrl && s.mediaType === "image" ? `<img class="toc-thumb" src="${esc(s.mediaUrl)}" alt="">` : ""}
+                    ${user ? `
+                      <div class="menu-wrap">
+                        <button class="ghost btn-dots" data-id="${s.id}">•••</button>
+                        <div class="menu-pop ${openMenuId === s.id ? "" : "hidden"}">
+                          <button class="act-edit" data-id="${s.id}">Edit</button>
+                          <button class="act-pin" data-id="${s.id}">${s.pinned ? "Lepas Pin" : "Sematkan"}</button>
+                          <button class="act-del" data-id="${s.id}" style="color:#b91c1c;">Hapus</button>
+                        </div>
+                      </div>
+                    ` : ""}
+                  </div>
+                </div>
+              `).join("")}
             </div>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            ${p.mediaUrl && p.mediaType === "image" ? `<img class="toc-thumb" src="${esc(p.mediaUrl)}" alt="">` : ""}
-            ${user ? `
-              <div class="menu-wrap">
-                <button class="ghost btn-dots" data-id="${p.id}">•••</button>
-                <div class="menu-pop ${openMenuId === p.id ? "" : "hidden"}">
-                  <button class="act-edit" data-id="${p.id}">Edit</button>
-                  <button class="act-pin" data-id="${p.id}">${p.pinned ? "Lepas Pin" : "Sematkan"}</button>
-                  <button class="act-del" data-id="${p.id}" style="color:#b91c1c;">Hapus</button>
-                </div>
-              </div>
-            ` : ""}
-          </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
 
-      list.querySelectorAll(".toc-row").forEach(row => {
+      list.querySelectorAll(".chapter-head").forEach(h => {
+        h.onclick = () => {
+          const k = h.dataset.ch;
+          collapsedChapters[k] = !collapsedChapters[k];
+          localStorage.setItem("aa-collapsed", JSON.stringify(collapsedChapters));
+          renderTOC();
+        };
+      });
+      list.querySelectorAll(".sub-row").forEach(row => {
         row.onclick = (e) => {
           if (e.target.closest(".menu-wrap")) return;
           const p = posts.find(x => x.id === row.dataset.id);
@@ -557,7 +679,7 @@
         await updateDoc(doc(db, "posts", p.id), { pinned: !p.pinned });
       });
       list.querySelectorAll(".act-del").forEach(b => b.onclick = async () => {
-        if (confirm("Hapus bab ini?")) await deleteDoc(doc(db, "posts", b.dataset.id));
+        if (confirm("Hapus sub-bab ini?")) await deleteDoc(doc(db, "posts", b.dataset.id));
       });
     }
 
@@ -566,12 +688,12 @@
       editingId = p.id; uploadedMedia = { url: p.mediaUrl || "", type: p.mediaType || "" };
       document.getElementById("editor-heading").textContent = "Edit Lembaran";
       document.getElementById("btn-cancel-edit").classList.remove("hidden");
+      document.getElementById("post-chapter").value = p.chapter || "";
       document.getElementById("post-cat").value = p.category || "Puisi";
       document.getElementById("post-title").value = p.title || "";
       document.getElementById("post-body").value = p.content || "";
       document.getElementById("post-pinned").checked = !!p.pinned;
       editorPanel.classList.remove("hidden");
-      backToTOC();
       editorPanel.scrollIntoView({ behavior: "smooth" });
     }
     document.getElementById("btn-cancel-edit").onclick = () => {
@@ -595,7 +717,7 @@
       document.getElementById("r-edit").onclick = () => startEdit(currentPost);
       document.getElementById("r-pin").onclick = () => updateDoc(doc(db, "posts", currentPost.id), { pinned: !currentPost.pinned });
       document.getElementById("r-del").onclick = async () => {
-        if (confirm("Hapus bab ini?")) { await deleteDoc(doc(db, "posts", currentPost.id)); backToTOC(); }
+        if (confirm("Hapus sub-bab ini?")) { await deleteDoc(doc(db, "posts", currentPost.id)); backToTOC(); }
       };
     }
 
@@ -603,9 +725,10 @@
       currentPost = post; replyTarget = null; initialComments = false;
       localStorage.setItem("aa-last-post", post.id);
       history.replaceState(null, "", `?id=${post.id}`);
-      document.getElementById("toc-view").classList.add("hidden");
-      document.getElementById("book-view").classList.remove("hidden");
-      scrollTo({ top: 0, behavior: "smooth" });
+      document.getElementById("book-pane").classList.remove("hidden");
+      document.getElementById("book-grid").classList.add("has-spread");
+      document.getElementById("btn-share").classList.remove("hidden");
+      document.getElementById("btn-bookmark").classList.remove("hidden");
       syncReaderMenu();
 
       const seenKey = "aa-seen-" + post.id;
@@ -627,9 +750,9 @@
         localStorage.setItem("aa-bm", JSON.stringify(next)); syncBM();
       };
 
-      const idx = filteredPosts.findIndex(x => x.id === post.id);
-      const prev = idx > 0 ? filteredPosts[idx - 1] : null;
-      const next = idx >= 0 && idx < filteredPosts.length - 1 ? filteredPosts[idx + 1] : null;
+      const idx = flatList.findIndex(x => x.id === post.id);
+      const prev = idx > 0 ? flatList[idx - 1] : null;
+      const next = idx >= 0 && idx < flatList.length - 1 ? flatList[idx + 1] : null;
 
       const mediaHtml = post.mediaUrl
         ? `<div class="media-frame">${post.mediaType === "video"
@@ -637,18 +760,25 @@
           : `<img src="${esc(post.mediaUrl)}" crossorigin="anonymous" alt="">`}</div>`
         : "";
 
+      const noteKey = "aa-note-" + post.id;
+      const savedNote = localStorage.getItem(noteKey) || "";
+
       document.getElementById("book-spread").innerHTML = `
-        <div class="eyebrow">${esc(post.category)}</div>
+        <div class="eyebrow">${esc(post.chapter || "Bab")} • ${esc(post.category || "Tulisan")}</div>
         <h1 class="book-title">${esc(post.title || "Tanpa Judul")}</h1>
         <div class="sub">${timeAgo(post.createdAt)} • 👁 ${post.views || 0} • 💬 <span id="c-count">0</span> • ↗ <span id="s-count">${post.shares || 0}</span></div>
         ${mediaHtml}
         <div class="book-body">${esc(post.content)}</div>
+        <div class="margin-note">
+          <div class="eyebrow" style="margin-bottom:6px;">Catatan Pinggir (Khusus Perangkatmu)</div>
+          <textarea id="margin-input" style="min-height:66px; margin-bottom:0;" placeholder="Tulis kesan pribadimu di pinggir halaman...">${esc(savedNote)}</textarea>
+        </div>
         <div class="pager">
-          <button id="prev-chap" ${prev ? "" : "disabled"}>← Bab Sebelumnya</button>
-          <button id="next-chap" ${next ? "" : "disabled"}>Bab Berikutnya →</button>
+          <button id="prev-chap" ${prev ? "" : "disabled"}>← Halaman Sebelumnya</button>
+          <button id="next-chap" ${next ? "" : "disabled"}>Halaman Berikutnya →</button>
         </div>
         <div class="thread">
-          <h3 style="margin-top:0;">${post.category === "Diskusi" ? "Ruang Jawaban" : "Komentar & Balasan"}</h3>
+          <h3 style="margin-top:0;">${post.category === "Diskusi" ? "Ruang Jawaban Diskusi" : "Komentar & Balasan"}</h3>
           <div id="reply-bar" class="hidden" style="background:var(--accent-soft); padding:8px 12px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between;">
             <span id="reply-txt"></span><button id="cancel-reply" class="ghost">Batal</button>
           </div>
@@ -659,6 +789,7 @@
         </div>
       `;
 
+      document.getElementById("margin-input").oninput = (e) => localStorage.setItem(noteKey, e.target.value);
       if (prev) document.getElementById("prev-chap").onclick = () => openBook(prev);
       if (next) document.getElementById("next-chap").onclick = () => openBook(next);
       document.getElementById("btn-share").onclick = () => openShare(post);
@@ -713,32 +844,22 @@
       tree.querySelectorAll(".d-btn").forEach(b => b.onclick = () => deleteDoc(doc(db, "posts", currentPost.id, "comments", b.dataset.id)));
     }
 
-    // Share Kartu Dinamis (tanpa tumpang tindih + gambar ikut masuk)
     const shareModal = document.getElementById("share-modal");
     document.getElementById("btn-close-share").onclick = () => shareModal.classList.add("hidden");
     const promoText = (post) => `Baca halaman-halaman lain di Aksara-Aing:\n${location.origin}${location.pathname}?id=${post.id}`;
 
     async function openShare(post) {
       shareModal.classList.remove("hidden");
-      const recordShare = async () => {
-        try { await updateDoc(doc(db, "posts", post.id), { shares: increment(1) }); } catch {}
-      };
+      const recordShare = async () => { try { await updateDoc(doc(db, "posts", post.id), { shares: increment(1) }); } catch {} };
       document.getElementById("share-card").onclick = async () => {
         const blob = await buildShareCard(post);
         const file = new File([blob], "aksara-aing.png", { type: "image/png" });
         await recordShare();
-        if (navigator.canShare?.({ files: [file] })) {
-          await navigator.share({ files: [file], text: promoText(post) });
-        } else {
-          dlBlob(blob, "aksara-aing.png"); toast("Kartu tersimpan, lampirkan ke WA/IG.");
-        }
+        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text: promoText(post) });
+        else { dlBlob(blob, "aksara-aing.png"); toast("Kartu tersimpan, lampirkan ke WA/IG."); }
       };
-      document.getElementById("share-dl").onclick = async () => {
-        dlBlob(await buildShareCard(post), "aksara-aing.png"); await recordShare(); toast("Kartu diunduh.");
-      };
-      document.getElementById("share-link").onclick = async () => {
-        navigator.clipboard?.writeText(promoText(post)); await recordShare(); toast("Tautan disalin."); shareModal.classList.add("hidden");
-      };
+      document.getElementById("share-dl").onclick = async () => { dlBlob(await buildShareCard(post), "aksara-aing.png"); await recordShare(); toast("Kartu diunduh."); };
+      document.getElementById("share-link").onclick = async () => { navigator.clipboard?.writeText(promoText(post)); await recordShare(); toast("Tautan disalin."); shareModal.classList.add("hidden"); };
     }
 
     function dlBlob(blob, name) {
@@ -759,27 +880,18 @@
       }
       const imgH = img ? Math.min(540, (img.height / img.width) * maxW) : 0;
       const H = Math.max(1200, 340 + (img ? imgH + 56 : 0) + bodyLines.length * 66 + 210);
-
       const c = document.createElement("canvas"); c.width = W; c.height = H;
       const ctx = c.getContext("2d");
       const dark = document.documentElement.getAttribute("data-mood") === "night";
       ctx.fillStyle = dark ? "#181412" : "#f6f0e5"; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = dark ? "#4a3d33" : "#d6c8b4"; ctx.lineWidth = 4; ctx.strokeRect(48, 48, W - 96, H - 96);
-
       ctx.fillStyle = dark ? "#e08a67" : "#a64b2a"; ctx.font = "bold 30px 'Plus Jakarta Sans', sans-serif";
-      ctx.fillText((post.category || "Bab").toUpperCase(), pad, 155);
+      ctx.fillText(`${(post.chapter || "Bab")} • ${(post.category || "")}`.toUpperCase(), pad, 155);
       ctx.fillStyle = dark ? "#f1e9dc" : "#231d18"; ctx.font = "bold 66px Georgia, serif";
       let y = drawLines(ctx, measureLines(ctx, post.title || "Tanpa Judul", maxW), pad, 240, 82);
-
-      if (img) {
-        y += 28;
-        ctx.drawImage(img, pad, y, maxW, imgH);
-        y += imgH + 46;
-      } else { y += 26; }
-
+      if (img) { y += 28; ctx.drawImage(img, pad, y, maxW, imgH); y += imgH + 46; } else { y += 26; }
       ctx.fillStyle = dark ? "#e4dcd0" : "#352d26"; ctx.font = "italic 44px Georgia, serif";
-      y = drawLines(ctx, bodyLines, pad, y + 20, 66);
-
+      drawLines(ctx, bodyLines, pad, y + 20, 66);
       const footY = H - 115;
       ctx.fillStyle = dark ? "#9e9285" : "#6f6257"; ctx.font = "bold 30px 'Plus Jakarta Sans', sans-serif";
       ctx.fillText("AKSARA-AING", pad, footY);
@@ -803,16 +915,20 @@
       }
       return out;
     }
-    function drawLines(ctx, lines, x, y, lh) {
-      for (const l of lines) { ctx.fillText(l, x, y); y += lh; }
-      return y;
+    function drawLines(ctx, lines, x, y, lh) { for (const l of lines) { ctx.fillText(l, x, y); y += lh; } return y; }
+
+    function toRoman(n) {
+      const map = [[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]];
+      let out = "";
+      for (const [v, s] of map) while (n >= v) { out += s; n -= v; }
+      return out || "I";
     }
 
     function backToTOC() {
       if (unsubComments) { unsubComments(); unsubComments = null; }
       currentPost = null; history.replaceState(null, "", location.pathname);
-      document.getElementById("book-view").classList.add("hidden");
-      document.getElementById("toc-view").classList.remove("hidden");
+      document.getElementById("book-pane").classList.add("hidden");
+      document.getElementById("book-grid").classList.remove("has-spread");
       syncReaderMenu(); renderTOC();
     }
     document.getElementById("btn-back").onclick = backToTOC;
