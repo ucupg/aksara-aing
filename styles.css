@@ -42,6 +42,7 @@ html, body {
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   transition: background-color 0.35s, color 0.35s;
 }
+body.drawer-open { overflow: hidden; }
 
 .shell {
   width: 100%;
@@ -61,6 +62,13 @@ html, body {
   align-items: center;
   gap: 16px;
   margin-bottom: 16px;
+}
+
+.greeting {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 2px;
 }
 
 .eyebrow {
@@ -246,6 +254,7 @@ button.ghost { border: none; background: transparent; padding: 6px 10px; color: 
   margin-bottom: 12px;
 }
 .doc-hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+.doc-ok { font-size: 0.8rem; color: var(--accent); font-weight: 600; margin-top: 6px; }
 .doc-err { font-size: 0.8rem; color: #b91c1c; font-weight: 600; margin-top: 6px; }
 
 .menu-wrap { position: relative; }
