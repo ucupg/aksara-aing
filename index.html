@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aksara-Aing | Arsip Tulisan</title>
+  <style>
+    :root { --bg: #fafafa; --card: #ffffff; --text: #1f2937; --muted: #6b7280; --accent: #111827; --border: #e5e7eb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.7; padding: 24px 16px; }
+    .container { max-width: 680px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+    header h1 { font-size: 1.4rem; margin: 0; }
+    button { background: var(--accent); color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; }
+    button.secondary { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .post-meta { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
+    .post-title { font-size: 1.2rem; margin: 0 0 8px; }
+    .post-body { white-space: pre-wrap; margin: 0; }
+    input, textarea, select { width: 100%; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 0.95rem; }
+    textarea { min-height: 140px; resize: vertical; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Aksara-Aing</h1>
+      <div>
+        <button id="btn-show-login" class="secondary">Login Admin</button>
+        <button id="btn-logout" class="secondary hidden">Logout</button>
+      </div>
+    </header>
+
+    <!-- Form Login (tersembunyi untuk pembaca) -->
+    <div id="login-box" class="card hidden">
+      <h3 style="margin-top:0">Masuk sebagai Penulis</h3>
+      <input type="email" id="email" placeholder="Email admin">
+      <input type="password" id="password" placeholder="Password">
+      <button id="btn-login">Masuk</button>
+      <button id="btn-cancel-login" class="secondary">Batal</button>
+    </div>
+
+    <!-- Form Tulis Status (muncul hanya setelah kamu login) -->
+    <div id="editor-box" class="card hidden">
+      <h3 style="margin-top:0">Tulis Karya Baru</h3>
+      <input type="text" id="post-title" placeholder="Judul (opsional untuk catatan pendek)">
+      <select id="post-category">
+        <option value="Puisi">Puisi</option>
+        <option value="Cerpen">Cerpen</option>
+        <option value="Catatan">Catatan</option>
+      </select>
+      <textarea id="post-content" placeholder="Tulis di sini..."></textarea>
+      <button id="btn-publish">Publish</button>
+    </div>
+
+    <!-- Daftar Tulisan (terbuka untuk semua orang) -->
+    <div id="feed">Memuat tulisan...</div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCX8ttFki3XgyuXDzmZpNde0mIjJQD7Le0",
+      authDomain: "arsip-tulisan-aing.firebaseapp.com",
+      projectId: "arsip-tulisan-aing",
+      storageBucket: "arsip-tulisan-aing.firebasestorage.app",
+      messagingSenderId: "586693402740",
+      appId: "1:586693402740:web:95bc4199e1f2047cd8b121",
+      measurementId: "G-2REBJ7R09T"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const loginBox = document.getElementById("login-box");
+    const editorBox = document.getElementById("editor-box");
+    const btnShowLogin = document.getElementById("btn-show-login");
+    const btnLogout = document.getElementById("btn-logout");
+    const feed = document.getElementById("feed");
+
+    let currentUser = null;
+
+    btnShowLogin.onclick = () => loginBox.classList.remove("hidden");
+    document.getElementById("btn-cancel-login").onclick = () => loginBox.classList.add("hidden");
+
+    document.getElementById("btn-login").onclick = async () => {
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById("email").value, document.getElementById("password").value);
+        loginBox.classList.add("hidden");
+      } catch (e) {
+        alert("Login gagal: " + e.message);
+      }
+    };
+
+    btnLogout.onclick = () => signOut(auth);
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      if (user) {
+        editorBox.classList.remove("hidden");
+        btnLogout.classList.remove("hidden");
+        btnShowLogin.classList.add("hidden");
+      } else {
+        editorBox.classList.add("hidden");
+        btnLogout.classList.add("hidden");
+        btnShowLogin.classList.remove("hidden");
+      }
+      loadPosts();
+    });
+
+    document.getElementById("btn-publish").onclick = async () => {
+      const title = document.getElementById("post-title").value.trim();
+      const category = document.getElementById("post-category").value;
+      const content = document.getElementById("post-content").value.trim();
+      if (!content) return alert("Isi tulisan tidak boleh kosong.");
+
+      try {
+        await addDoc(collection(db, "posts"), {
+          title, category, content, createdAt: serverTimestamp()
+        });
+        document.getElementById("post-title").value = "";
+        document.getElementById("post-content").value = "";
+        loadPosts();
+      } catch (e) {
+        alert("Gagal publish: " + e.message);
+      }
+    };
+
+    async function loadPosts() {
+      try {
+        const q = query(collection(db, "posts"), orderBy("createdAt", "desc"));
+        const snap = await getDocs(q);
+        if (snap.empty) {
+          feed.innerHTML = "<p style='color:#6b7280'>Belum ada tulisan.</p>";
+          return;
+        }
+
+        feed.innerHTML = "";
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          const card = document.createElement("div");
+          card.className = "card";
+          const dateStr = d.createdAt?.toDate ? d.createdAt.toDate().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "Baru saja";
+
+          card.innerHTML = `
+            <div class="post-meta">${d.category || "Tulisan"} • ${dateStr}</div>
+            ${d.title ? `<h2 class="post-title">${escapeHtml(d.title)}</h2>` : ""}
+            <p class="post-body">${escapeHtml(d.content)}</p>
+          `;
+
+          if (currentUser) {
+            const delBtn = document.createElement("button");
+            delBtn.textContent = "Hapus";
+            delBtn.className = "secondary";
+            delBtn.style.marginTop = "12px";
+            delBtn.onclick = async () => {
+              if (confirm("Hapus tulisan ini?")) {
+                await deleteDoc(doc(db, "posts", docSnap.id));
+                loadPosts();
+              }
+            };
+            card.appendChild(delBtn);
+          }
+          feed.appendChild(card);
+        });
+      } catch (e) {
+        feed.innerHTML = `<p style='color:#dc2626'>Gagal memuat tulisan: ${escapeHtml(e.message)}</p>`;
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
