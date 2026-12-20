@@ -52,21 +52,45 @@ button, .share-anchor {
   background: transparent; color: var(--ink); border: 1px solid var(--rule);
   border-radius: 2px; padding: 8px 12px; cursor: pointer; text-decoration: none;
   display: inline-flex; align-items: center; gap: 6px;
+  transition: transform 0.14s ease, border-color 0.18s ease, color 0.18s ease;
 }
+button:active, .share-anchor:active { transform: scale(0.95); }
 button:hover, .share-anchor:hover { border-color: var(--accent); color: var(--accent); }
 button.solid, .share-anchor.solid { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .link-btn { border: none; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 4px 2px; color: var(--muted); }
 .link-btn:hover { color: var(--accent); border-bottom-color: var(--accent); }
 
+/* Notifikasi: aman & nyaman di HP */
 .notif-wrap { position: relative; }
 .notif-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
 .notif-panel {
-  position: absolute; right: 0; top: 42px; width: min(320px, 90vw); max-height: 60vh; overflow-y: auto;
-  background: var(--bg); border: 1px solid var(--ink); padding: 14px; z-index: 120;
+  position: absolute; right: 0; top: 42px; width: min(330px, 90vw); max-height: 60vh; overflow-y: auto;
+  background: var(--bg); border: 1px solid var(--ink); padding: 14px; z-index: 320;
 }
 .notif-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.notif-item { padding: 8px 0; border-top: 1px solid var(--rule); font-size: 0.82rem; cursor: pointer; }
+.notif-item { padding: 10px 0; border-top: 1px solid var(--rule); font-size: 0.84rem; cursor: pointer; }
 .notif-item.unread strong { color: var(--accent); }
+
+/* Sampul Buku Virtual */
+.book-cover-wrap { padding: clamp(24px, 6vw, 56px) 0; display: flex; justify-content: center; }
+.book-cover {
+  position: relative; width: min(560px, 100%); min-height: 360px;
+  background: linear-gradient(155deg, var(--surface), var(--bg));
+  border: 1px solid var(--ink); border-left: 14px solid var(--ink);
+  padding: clamp(28px, 6vw, 52px); display: flex; flex-direction: column; justify-content: center;
+  cursor: pointer; transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.book-cover:hover { transform: translateY(-4px); box-shadow: -10px 14px 0 var(--rule); }
+.cover-title { font-family: "Cormorant Garamond", Georgia, serif; font-size: clamp(2.8rem, 7vw, 4.2rem); margin: 8px 0; line-height: 0.96; }
+.cover-sub { color: var(--muted); font-size: 0.95rem; max-width: 38ch; }
+.cover-meta { margin-top: 18px; font-size: 0.82rem; font-weight: 600; color: var(--accent); }
+
+/* Animasi balik halaman */
+@keyframes pageTurn {
+  0% { opacity: 0.25; transform: translateX(10px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.page-turn { animation: pageTurn 0.28s ease; }
 
 .filter-line {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
@@ -105,45 +129,29 @@ button.solid, .share-anchor.solid { background: var(--ink); color: var(--bg); bo
 
 .work-row {
   display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center;
-  padding: 12px 6px; border-top: 1px dashed var(--rule); cursor: pointer;
+  padding: 12px 6px; border-top: 1px dashed var(--rule); cursor: pointer; transition: transform 0.14s ease;
 }
 .work-row:hover { background: var(--accent-soft); }
+.work-row:active { transform: scale(0.99); }
 .work-no { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.15rem; color: var(--accent); }
 .work-title { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.35rem; font-weight: 600; }
 .work-meta { font-size: 0.78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }
 .author-inline { background: none; border: none; padding: 0; font-size: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .author-inline:hover { color: var(--accent); }
 
-/* Kertas naskah per karya (terisolasi dari tema global) */
+/* Kertas naskah per karya (terisolasi dari tema situs) */
 .paper-sheet {
-  --sheet-bg: #f6f1e7;
-  --sheet-ink: #1d1915;
-  --sheet-muted: #695e53;
-  --sheet-rule: rgba(29, 25, 21, 0.16);
-  --sheet-scrim: rgba(246, 241, 231, 0.82);
-  --sheet-img: none;
-
-  position: relative;
-  padding: clamp(28px, 6vw, 56px) clamp(20px, 5vw, 48px);
+  --sheet-bg: #f6f1e7; --sheet-ink: #1d1915; --sheet-muted: #695e53;
+  --sheet-rule: rgba(29, 25, 21, 0.16); --sheet-scrim: rgba(246, 241, 231, 0.82); --sheet-img: none;
+  position: relative; padding: clamp(28px, 6vw, 56px) clamp(20px, 5vw, 48px);
   border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
-  color: var(--sheet-ink);
-  background-color: var(--sheet-bg);
+  color: var(--sheet-ink); background-color: var(--sheet-bg);
   background-image: linear-gradient(var(--sheet-scrim), var(--sheet-scrim)), var(--sheet-img);
   background-size: cover; background-position: center;
 }
-.paper-sheet[data-sheet-paper="linen"] {
-  --sheet-bg: #efe5d3; --sheet-ink: #241c14; --sheet-muted: #6d5d4e;
-  --sheet-scrim: rgba(239, 229, 211, 0.82);
-}
-.paper-sheet[data-sheet-paper="mist"] {
-  --sheet-bg: #e4ecef; --sheet-ink: #15242b; --sheet-muted: #4e6670;
-  --sheet-scrim: rgba(228, 236, 239, 0.84);
-}
-.paper-sheet[data-sheet-paper="dark"] {
-  --sheet-bg: #171412; --sheet-ink: #f3eadc; --sheet-muted: #b6a695;
-  --sheet-rule: rgba(243, 234, 220, 0.22);
-  --sheet-scrim: rgba(23, 20, 18, 0.78);
-}
+.paper-sheet[data-sheet-paper="linen"] { --sheet-bg: #efe5d3; --sheet-ink: #241c14; --sheet-muted: #6d5d4e; --sheet-scrim: rgba(239, 229, 211, 0.82); }
+.paper-sheet[data-sheet-paper="mist"] { --sheet-bg: #e4ecef; --sheet-ink: #15242b; --sheet-muted: #4e6670; --sheet-scrim: rgba(228, 236, 239, 0.84); }
+.paper-sheet[data-sheet-paper="dark"] { --sheet-bg: #171412; --sheet-ink: #f3eadc; --sheet-muted: #b6a695; --sheet-rule: rgba(243, 234, 220, 0.22); --sheet-scrim: rgba(23, 20, 18, 0.78); }
 .paper-sheet .kicker { color: var(--accent); }
 .paper-sheet .byline { color: var(--sheet-muted); }
 .paper-sheet .author-inline { color: var(--sheet-ink); }
@@ -165,10 +173,7 @@ button.solid, .share-anchor.solid { background: var(--ink); color: var(--bg); bo
 .preface-body { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.32rem; line-height: 1.85; }
 
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 12px; }
-input, textarea, select {
-  width: 100%; padding: 10px 12px; background: var(--surface); color: var(--ink);
-  border: 1px solid var(--rule); border-radius: 2px; font-family: inherit; font-size: 15px;
-}
+input, textarea, select { width: 100%; padding: 10px 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 2px; font-family: inherit; font-size: 15px; }
 textarea { min-height: 150px; resize: vertical; }
 .paper-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px dashed var(--rule); }
 .paper-swatch { padding: 5px 10px; font-size: 0.78rem; }
@@ -180,14 +185,11 @@ textarea { min-height: 150px; resize: vertical; }
 .muted-note { font-size: 0.8rem; color: var(--muted); }
 
 .menu-wrap { position: relative; }
-.menu-pop {
-  position: fixed; min-width: 170px; background: var(--bg); border: 1px solid var(--ink);
-  padding: 6px; z-index: 220; display: flex; flex-direction: column; gap: 2px;
-}
+.menu-pop { position: fixed; min-width: 170px; background: var(--bg); border: 1px solid var(--ink); padding: 6px; z-index: 220; display: flex; flex-direction: column; gap: 2px; }
 .menu-pop button { border: none; text-align: left; justify-content: flex-start; border-radius: 0; }
 .menu-pop button:hover { background: var(--accent-soft); }
 
-.queue-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px dashed var(--rule); }
+.queue-item, .disc-card { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 0; border-bottom: 1px dashed var(--rule); }
 .pill { font-size: 0.72rem; font-weight: 700; color: var(--accent); margin-left: 8px; }
 
 .drawer-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42); z-index: 260; display: flex; justify-content: flex-end; }
@@ -211,4 +213,8 @@ textarea { min-height: 150px; resize: vertical; }
 @media (max-width: 640px) {
   .search-line { justify-content: flex-start; flex-basis: 100%; }
   .search-line input { max-width: none; }
+  .notif-panel {
+    position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px;
+    width: auto; max-height: 68vh; border-radius: 8px; box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.28);
+  }
 }
