@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>Aksara-Aing — Edisi Buku & Diskusi</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,35 +27,34 @@
       --accent-soft: rgba(224, 138, 103, 0.14);
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-      line-height: 1.65;
+    html, body {
+      margin: 0; padding: 0; overflow-x: hidden;
+      background: var(--bg); color: var(--ink);
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif; line-height: 1.65;
     }
     #progress {
       position: fixed; top: 0; left: 0; height: 2.5px; width: 0;
-      background: var(--accent); z-index: 90;
+      background: var(--accent); z-index: 120;
     }
-    .shell { max-width: 860px; margin: 0 auto; padding: 24px 18px 96px; }
+    .shell { max-width: 860px; margin: 0 auto; padding: 20px 16px 96px; }
 
+    /* Masthead */
     .masthead {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
-      gap: 16px; padding-bottom: 18px; border-bottom: 1.5px solid var(--ink); margin-bottom: 22px;
+      gap: 14px; padding-bottom: 16px; border-bottom: 1.5px solid var(--ink); margin-bottom: 20px;
     }
     .masthead h1 {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; line-height: 0.95; margin: 0;
+      font-size: clamp(2rem, 6vw, 3rem); font-weight: 700; line-height: 0.95; margin: 0;
       letter-spacing: -0.02em;
     }
-    .masthead .sub { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: relative; }
+    .masthead .sub { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: relative; }
 
     button {
       font-family: inherit; font-size: 0.82rem; font-weight: 600;
-      padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line);
-      background: var(--surface); color: var(--ink); cursor: pointer;
+      padding: 8px 13px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap;
     }
     button:hover { border-color: var(--ink); }
     button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -63,112 +62,86 @@
     button.ghost { border: none; background: transparent; padding: 4px 8px; color: var(--muted); }
     button.ghost:hover { color: var(--accent); }
 
+    /* Notifikasi popover */
     .notif-dot {
       display: inline-block; width: 7px; height: 7px; border-radius: 50%;
       background: var(--accent); margin-left: 5px; vertical-align: middle;
     }
     .notif-panel {
-      position: absolute; right: 0; top: 44px; width: min(340px, 92vw);
+      position: absolute; right: 0; top: 44px; width: 340px; max-height: 70vh; overflow-y: auto;
       background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-      box-shadow: 0 18px 40px rgba(0,0,0,0.18); padding: 12px; z-index: 80;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.22); padding: 12px; z-index: 110;
     }
     .notif-item {
-      padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 0.82rem; cursor: pointer;
+      padding: 10px; border-bottom: 1px solid var(--line); font-size: 0.82rem; cursor: pointer;
+      word-wrap: break-word;
     }
     .notif-item:last-child { border-bottom: none; }
     .notif-item.unread { background: var(--accent-soft); border-radius: 6px; }
 
-    .toolbar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
-      margin-bottom: 24px;
+    /* Modal Share */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
     }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip {
-      padding: 6px 12px; border-radius: 4px; border: 1px solid var(--line);
-      background: transparent; color: var(--muted); font-size: 0.8rem;
+    .modal-box {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+      padding: 20px; width: 100%; max-width: 380px; box-shadow: 0 24px 60px rgba(0,0,0,0.3);
     }
+    .share-grid { display: grid; gap: 10px; margin-top: 14px; }
+    .share-grid button { width: 100%; text-align: left; padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Toolbar */
+    .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { padding: 6px 12px; border-radius: 4px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 0.8rem; flex-shrink: 0; }
     .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .search-input {
-      min-width: 200px; padding: 7px 12px; border-radius: 6px;
-      border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 0.84rem;
-    }
+    .search-input { width: 240px; padding: 8px 12px; border-radius: 6px; margin-bottom: 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 0.84rem; }
 
-    .entry {
-      display: grid; grid-template-columns: 64px 1fr; gap: 18px;
-      padding: 22px 0; border-bottom: 1px solid var(--line); cursor: pointer;
-    }
-    @media (max-width: 600px) { .entry { grid-template-columns: 1fr; gap: 8px; } }
-    .entry-num {
-      font-family: 'Cormorant Garamond', serif; font-size: 1.8rem; font-weight: 600;
-      color: var(--muted); line-height: 1;
-    }
-    .entry-tag {
-      font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
-      color: var(--accent);
-    }
-    .pin-badge {
-      background: var(--accent-soft); color: var(--accent); padding: 2px 7px;
-      border-radius: 4px; font-size: 0.7rem; font-weight: 700; margin-left: 6px;
-    }
-    .entry-title {
-      font-family: 'Cormorant Garamond', serif; font-size: 1.75rem; font-weight: 700;
-      margin: 4px 0 6px; line-height: 1.15;
-    }
-    .entry-excerpt {
-      color: var(--muted); font-size: 0.92rem; margin: 0 0 10px;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .entry-thumb {
-      width: 100%; max-height: 240px; object-fit: cover; border-radius: 6px; margin: 8px 0 10px;
-    }
-    .entry-meta { font-size: 0.76rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; }
+    /* Daftar Lembaran */
+    .entry { display: grid; grid-template-columns: 56px 1fr; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .entry-num { font-family: 'Cormorant Garamond', serif; font-size: 1.7rem; font-weight: 600; color: var(--muted); line-height: 1; }
+    .entry-tag { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); }
+    .pin-badge { background: var(--accent-soft); color: var(--accent); padding: 2px 7px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; margin-left: 6px; }
+    .entry-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.4rem, 4.5vw, 1.8rem); font-weight: 700; margin: 4px 0 6px; line-height: 1.15; word-wrap: break-word; }
+    .entry-excerpt { color: var(--muted); font-size: 0.92rem; margin: 0 0 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .entry-thumb { width: 100%; max-height: 260px; object-fit: cover; border-radius: 6px; margin: 8px 0 10px; }
+    .entry-meta { font-size: 0.76rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; }
 
-    .panel {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-      padding: 22px; margin-bottom: 24px;
-    }
-    input, textarea, select {
-      width: 100%; padding: 10px 12px; margin-bottom: 12px; border-radius: 6px;
-      border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-family: inherit;
-    }
-    textarea { min-height: 140px; resize: vertical; }
-    .upload-zone {
-      border: 1.5px dashed var(--line); border-radius: 8px; padding: 16px;
-      text-align: center; margin-bottom: 12px; background: var(--bg);
-    }
+    /* Panel Editor / Login */
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 22px; }
+    input, textarea, select { width: 100%; padding: 10px 12px; margin-bottom: 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-family: inherit; font-size: 16px; }
+    textarea { min-height: 130px; resize: vertical; }
+    .upload-zone { border: 1.5px dashed var(--line); border-radius: 8px; padding: 14px; text-align: center; margin-bottom: 12px; background: var(--bg); }
 
-    .book-page {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-      padding: clamp(24px, 5vw, 52px);
-    }
-    .book-title {
-      font-family: 'Cormorant Garamond', serif; font-size: clamp(2rem, 5vw, 2.9rem);
-      line-height: 1.08; margin: 10px 0 14px;
-    }
-    .book-body {
-      font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.38rem;
-      line-height: 1.72; white-space: pre-wrap; margin-top: 22px;
-    }
-    .book-media { width: 100%; border-radius: 8px; margin: 18px 0; }
-    .video-box { position: relative; padding-bottom: 56.25%; margin: 18px 0; }
-    .video-box iframe, .video-box video {
-      position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 8px;
-    }
+    /* Halaman Baca */
+    .book-page { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: clamp(20px, 5vw, 48px); }
+    .book-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(1.8rem, 6vw, 2.85rem); line-height: 1.1; margin: 10px 0 14px; word-wrap: break-word; }
+    .book-body { font-family: 'Cormorant Garamond', Georgia, serif; font-size: clamp(1.18rem, 4.2vw, 1.38rem); line-height: 1.72; white-space: pre-wrap; margin-top: 20px; word-wrap: break-word; }
+    .book-media { width: 100%; border-radius: 8px; margin: 16px 0; }
+    .video-box { position: relative; padding-bottom: 56.25%; margin: 16px 0; }
+    .video-box iframe, .video-box video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 8px; }
 
-    .thread-wrap { margin-top: 40px; padding-top: 26px; border-top: 1.5px solid var(--line); }
-    .comment-card { padding: 12px 0; border-bottom: 1px solid var(--line); }
-    .comment-replies {
-      margin-left: 22px; padding-left: 14px; border-left: 2px solid var(--line); margin-top: 8px;
-    }
-    .author-pill {
-      font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px;
-      background: var(--accent); color: #fff; margin-left: 6px;
-    }
+    /* Thread Komentar */
+    .thread-wrap { margin-top: 34px; padding-top: 22px; border-top: 1.5px solid var(--line); }
+    .comment-card { padding: 12px 0; border-bottom: 1px solid var(--line); word-wrap: break-word; }
+    .comment-replies { margin-left: 14px; padding-left: 12px; border-left: 2px solid var(--line); margin-top: 8px; }
+    .author-pill { font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--accent); color: #fff; margin-left: 6px; }
     .mention { color: var(--accent); font-weight: 600; }
-    .reply-banner {
-      display: flex; justify-content: space-between; align-items: center;
-      background: var(--accent-soft); padding: 8px 12px; border-radius: 6px;
-      font-size: 0.82rem; margin-bottom: 8px;
+    .reply-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--accent-soft); padding: 8px 12px; border-radius: 6px; font-size: 0.82rem; margin-bottom: 8px; }
+
+    @media (max-width: 640px) {
+      .shell { padding: 16px 14px 80px; }
+      .masthead { flex-direction: column; align-items: stretch; gap: 12px; }
+      .actions { width: 100%; justify-content: flex-start; }
+      .actions button { flex: 1 1 auto; text-align: center; padding: 8px 10px; font-size: 0.8rem; }
+      .notif-panel { position: fixed; top: 68px; left: 14px; right: 14px; width: auto; max-height: 70vh; }
+      .toolbar { flex-direction: column; }
+      .search-input { width: 100%; }
+      .entry { grid-template-columns: 1fr; gap: 6px; padding: 18px 0; }
+      .entry-num { font-size: 1.1rem; }
+      .comment-replies { margin-left: 10px; padding-left: 10px; }
     }
     .hidden { display: none !important; }
   </style>
@@ -189,9 +162,10 @@
 
         <div id="notif-panel" class="notif-panel hidden">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <strong style="font-size:0.86rem;">Pemberitahuan Balasan</strong>
+            <strong style="font-size:0.86rem;">Pemberitahuan</strong>
             <button id="btn-clear-notif" class="ghost" style="font-size:0.75rem;">Tandai dibaca</button>
           </div>
+          <button id="btn-enable-push" class="primary" style="width:100%; margin-bottom:10px; font-size:0.78rem;">Aktifkan Notifikasi Perangkat</button>
           <div id="notif-list"></div>
         </div>
       </div>
@@ -201,8 +175,10 @@
       <h3 style="margin-top:0;">Masuk Penulis</h3>
       <input id="email" type="email" placeholder="Email admin">
       <input id="password" type="password" placeholder="Password">
-      <button id="btn-login" class="primary">Masuk</button>
-      <button id="btn-login-cancel">Batal</button>
+      <div style="display:flex; gap:8px;">
+        <button id="btn-login" class="primary">Masuk</button>
+        <button id="btn-login-cancel">Batal</button>
+      </div>
     </section>
 
     <section id="editor-panel" class="panel hidden">
@@ -231,7 +207,7 @@
         <input id="post-pinned" type="checkbox" style="width:auto; margin:0;">
         Sematkan (Pin) di paling atas rak
       </label>
-      <button id="btn-publish" class="accent">Terbitkan</button>
+      <button id="btn-publish" class="accent" style="width:100%;">Terbitkan</button>
     </section>
 
     <main id="catalog-view">
@@ -250,15 +226,33 @@
     </main>
 
     <section id="reader-view" class="hidden">
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:14px;">
+      <div class="reader-topbar" style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:14px;">
         <button id="btn-back">← Katalog</button>
         <div style="display:flex; gap:8px;">
-          <button id="btn-share">Salin Link</button>
+          <button id="btn-share" class="accent">Bagikan Karya</button>
           <button id="btn-pin-bookmark">Pita ★</button>
         </div>
       </div>
       <article id="reader-box" class="book-page"></article>
     </section>
+  </div>
+
+  <!-- Modal Share Estetik -->
+  <div id="share-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong style="font-size:1rem;">Bagikan Lembaran</strong>
+        <button id="btn-close-share" class="ghost">✕</button>
+      </div>
+      <div class="share-grid">
+        <button id="share-wa" class="primary"><span>Kirim ke WhatsApp</span><span>→</span></button>
+        <button id="share-story" class="accent"><span>Download Kartu Story IG</span><span>↓</span></button>
+        <button id="share-copy"><span>Salin Kutipan &amp; Link</span><span>⎘</span></button>
+      </div>
+      <p style="font-size:0.75rem; color:var(--muted); margin:12px 0 0;">
+        Kartu Story IG dibuat otomatis dengan rasio 9:16 siap posting ke Instagram Story / Status WA.
+      </p>
+    </div>
   </div>
 
   <script type="module">
@@ -296,6 +290,8 @@
     let currentPost = null;
     let replyTarget = null;
     let unsubComments = null;
+    let initialLoadDone = false;
+    let initialCommentsDone = false;
 
     // Tema
     const btnTheme = document.getElementById("btn-theme");
@@ -315,7 +311,43 @@
       document.getElementById("progress").style.width = (h > 0 ? (scrollY / h) * 100 : 0) + "%";
     });
 
-    // Notifikasi
+    // Notifikasi Perangkat (Browser Notification API)
+    const btnPush = document.getElementById("btn-enable-push");
+    const syncPushBtn = () => {
+      if (!("Notification" in window)) {
+        btnPush.textContent = "Browser tidak mendukung notif";
+        btnPush.disabled = true;
+        return;
+      }
+      if (Notification.permission === "granted") {
+        btnPush.textContent = "✓ Notifikasi Perangkat Aktif";
+        btnPush.disabled = true;
+      } else if (Notification.permission === "denied") {
+        btnPush.textContent = "Notif diblokir di setelan browser";
+      }
+    };
+    syncPushBtn();
+    btnPush.onclick = async () => {
+      if (!("Notification" in window)) return;
+      const perm = await Notification.requestPermission();
+      syncPushBtn();
+      if (perm === "granted") {
+        new Notification("Aksara-Aing", { body: "Notifikasi aktif! Kamu akan diberi tahu saat ada karya atau balasan baru." });
+      }
+    };
+
+    const sendDeviceNotif = (title, body, postId) => {
+      if ("Notification" in window && Notification.permission === "granted") {
+        const n = new Notification(title, { body });
+        n.onclick = () => {
+          window.focus();
+          const target = posts.find(p => p.id === postId);
+          if (target) openReader(target);
+        };
+      }
+    };
+
+    // Notifikasi Panel
     const getNotifs = () => JSON.parse(localStorage.getItem("aa-notifs") || "[]");
     const pushNotif = (item) => {
       const list = [item, ...getNotifs()].slice(0, 30);
@@ -333,7 +365,7 @@
       }
       box.innerHTML = list.map(n => `
         <div class="notif-item ${n.read ? "" : "unread"}" data-post="${esc(n.postId)}">
-          <strong>${esc(n.from)}</strong> membalas <strong>@${esc(n.to)}</strong>: "${esc(n.preview)}"
+          <strong>${esc(n.title || n.from)}</strong>: ${esc(n.preview)}
           <div style="color:var(--muted); font-size:0.72rem; margin-top:2px;">${timeAgo(n.ts)}</div>
         </div>
       `).join("");
@@ -345,13 +377,17 @@
         };
       });
     };
-    document.getElementById("btn-notif").onclick = () => {
+    document.getElementById("btn-notif").onclick = (e) => {
+      e.stopPropagation();
       renderNotifs();
       document.getElementById("notif-panel").classList.toggle("hidden");
     };
+    document.addEventListener("click", (e) => {
+      const panel = document.getElementById("notif-panel");
+      if (!panel.contains(e.target) && e.target.id !== "btn-notif") panel.classList.add("hidden");
+    });
     document.getElementById("btn-clear-notif").onclick = () => {
-      const list = getNotifs().map(n => ({ ...n, read: true }));
-      localStorage.setItem("aa-notifs", JSON.stringify(list));
+      localStorage.setItem("aa-notifs", JSON.stringify(getNotifs().map(n => ({ ...n, read: true }))));
       renderNotifs();
     };
     renderNotifs();
@@ -429,7 +465,7 @@
       });
     }
 
-    // Publish / Edit (langsung muncul via onSnapshot)
+    // Publish / Edit
     document.getElementById("btn-publish").onclick = async () => {
       const title = document.getElementById("post-title").value.trim();
       const category = document.getElementById("post-cat").value;
@@ -480,14 +516,31 @@
 
     const getBookmarks = () => JSON.parse(localStorage.getItem("aa-bookmarks") || "[]");
 
-    // Real-time listener katalog
+    // Real-time Katalog + Notifikasi Postingan Baru
     onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) => {
+      if (initialLoadDone) {
+        snap.docChanges().forEach(change => {
+          if (change.type === "added") {
+            const p = { id: change.doc.id, ...change.doc.data() };
+            const title = `Karya Baru: ${p.title || p.category}`;
+            const preview = (p.content || "").slice(0, 70);
+            pushNotif({ postId: p.id, title, preview, ts: Date.now(), read: false });
+            sendDeviceNotif(title, preview, p.id);
+          }
+        });
+      }
       posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       posts.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
       renderCatalog();
-      if (currentPost) {
-        const updated = posts.find(p => p.id === currentPost.id);
-        if (updated) currentPost = updated;
+
+      // Auto-open jika link membawa ?id=...
+      if (!initialLoadDone) {
+        initialLoadDone = true;
+        const targetId = new URLSearchParams(location.search).get("id");
+        if (targetId) {
+          const found = posts.find(p => p.id === targetId);
+          if (found) openReader(found);
+        }
       }
     });
 
@@ -537,9 +590,112 @@
       });
     }
 
+    // Modal Share
+    const shareModal = document.getElementById("share-modal");
+    document.getElementById("btn-close-share").onclick = () => shareModal.classList.add("hidden");
+    shareModal.onclick = (e) => { if (e.target === shareModal) shareModal.classList.add("hidden"); };
+
+    function getPostShareUrl(post) {
+      return `${location.origin}${location.pathname}?id=${post.id}`;
+    }
+
+    function openShareModal(post) {
+      const shareUrl = getPostShareUrl(post);
+      const quote = (post.content || "").slice(0, 140) + (post.content.length > 140 ? "..." : "");
+      const shareText = `“${quote}”\n\n— ${post.title || post.category} (Aksara-Aing)\nBaca selengkapnya:\n${shareUrl}`;
+
+      document.getElementById("share-wa").onclick = () => {
+        window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank");
+      };
+      document.getElementById("share-copy").onclick = () => {
+        navigator.clipboard?.writeText(shareText);
+        alert("Kutipan & link berhasil disalin! Siap ditempel ke WA/IG/medsos.");
+        shareModal.classList.add("hidden");
+      };
+      document.getElementById("share-story").onclick = () => {
+        generateStoryCard(post);
+      };
+      shareModal.classList.remove("hidden");
+    }
+
+    // Generator Kartu Story IG (9:16 PNG otomatis)
+    function generateStoryCard(post) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1920;
+      const ctx = canvas.getContext("2d");
+
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      ctx.fillStyle = isDark ? "#121110" : "#f4f1ea";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Bingkai tipis editorial
+      ctx.strokeStyle = isDark ? "#383028" : "#d6cbb8";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(72, 72, 936, 1776);
+
+      // Kategori
+      ctx.fillStyle = isDark ? "#e08a67" : "#9e472a";
+      ctx.font = "bold 34px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText((post.category || "Tulisan").toUpperCase(), 130, 260);
+
+      // Judul
+      ctx.fillStyle = isDark ? "#efeae1" : "#1b1917";
+      ctx.font = "bold 88px Georgia, serif";
+      let y = wrapText(ctx, post.title || "Tanpa Judul", 130, 390, 820, 102);
+
+      // Garis pemisah kecil
+      ctx.fillStyle = isDark ? "#e08a67" : "#9e472a";
+      ctx.fillRect(130, y + 30, 120, 6);
+
+      // Kutipan isi
+      ctx.fillStyle = isDark ? "#ded7cb" : "#38322c";
+      ctx.font = "italic 50px Georgia, serif";
+      const excerpt = (post.content || "").slice(0, 340) + ((post.content || "").length > 340 ? "..." : "");
+      wrapText(ctx, excerpt, 130, y + 130, 820, 78);
+
+      // Footer branding
+      ctx.fillStyle = isDark ? "#9e9589" : "#6e675f";
+      ctx.font = "bold 36px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText("AKSARA-AING", 130, 1710);
+      ctx.font = "30px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText("Baca selengkapnya di tautan bio", 130, 1765);
+
+      const link = document.createElement("a");
+      link.download = `aksara-aing-${(post.title || "karya").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.replace(/\n+/g, " \n ").split(" ");
+      let line = "";
+      for (let i = 0; i < words.length; i++) {
+        if (words[i] === "\n") {
+          ctx.fillText(line, x, y);
+          line = "";
+          y += lineHeight;
+          continue;
+        }
+        const test = line + words[i] + " ";
+        if (ctx.measureText(test).width > maxWidth && i > 0) {
+          ctx.fillText(line, x, y);
+          line = words[i] + " ";
+          y += lineHeight;
+        } else {
+          line = test;
+        }
+      }
+      ctx.fillText(line, x, y);
+      return y;
+    }
+
     async function openReader(post) {
       currentPost = post;
       replyTarget = null;
+      initialCommentsDone = false;
+      history.replaceState(null, "", `?id=${post.id}`);
+
       document.getElementById("catalog-view").classList.add("hidden");
       document.getElementById("reader-view").classList.remove("hidden");
       scrollTo({ top: 0, behavior: "smooth" });
@@ -564,10 +720,7 @@
         syncBm();
       };
 
-      document.getElementById("btn-share").onclick = () => {
-        navigator.clipboard?.writeText(location.href);
-        alert("Link disalin.");
-      };
+      document.getElementById("btn-share").onclick = () => openShareModal(post);
 
       const box = document.getElementById("reader-box");
       const mediaHtml = post.mediaUrl
@@ -594,9 +747,9 @@
             <span id="reply-label"></span>
             <button id="btn-cancel-reply" class="ghost">Batal</button>
           </div>
-          <input id="c-name" type="text" placeholder="Nama kamu (akan dipakai untuk @mention)" value="${esc(localStorage.getItem("aa-my-name") || "")}">
+          <input id="c-name" type="text" placeholder="Nama kamu (dipakai untuk @mention)" value="${esc(localStorage.getItem("aa-my-name") || "")}">
           <textarea id="c-text" style="min-height:84px;" placeholder="Tulis komentar atau jawaban..."></textarea>
-          <button id="btn-send-c" class="primary">Kirim</button>
+          <button id="btn-send-c" class="primary" style="width:100%;">Kirim</button>
           <div id="comments-tree" style="margin-top:18px;"></div>
         </div>
       `;
@@ -642,17 +795,6 @@
           createdAt: serverTimestamp()
         });
 
-        if (replyToName) {
-          pushNotif({
-            postId: post.id,
-            from: name,
-            to: replyToName,
-            preview: text.slice(0, 60),
-            ts: Date.now(),
-            read: false
-          });
-        }
-
         document.getElementById("c-text").value = "";
         replyTarget = null;
         document.getElementById("reply-banner").classList.add("hidden");
@@ -662,6 +804,20 @@
       unsubComments = onSnapshot(
         query(collection(db, "posts", post.id, "comments"), orderBy("createdAt", "asc")),
         (snap) => {
+          if (initialCommentsDone) {
+            snap.docChanges().forEach(change => {
+              if (change.type === "added") {
+                const c = change.doc.data();
+                const title = c.replyToName
+                  ? `${c.name} membalas @${c.replyToName}`
+                  : `Komentar baru dari ${c.name}`;
+                const preview = (c.text || "").slice(0, 70);
+                pushNotif({ postId: post.id, title, preview, ts: Date.now(), read: false });
+                sendDeviceNotif(title, preview, post.id);
+              }
+            });
+          }
+          initialCommentsDone = true;
           commentsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
           renderCommentsTree();
         }
@@ -720,6 +876,7 @@
     function backToCatalog() {
       if (unsubComments) { unsubComments(); unsubComments = null; }
       currentPost = null;
+      history.replaceState(null, "", location.pathname);
       document.getElementById("reader-view").classList.add("hidden");
       document.getElementById("catalog-view").classList.remove("hidden");
       renderCatalog();
