@@ -8,12 +8,13 @@ import {
 const RESET_EMAIL = "chananepharaim05@gmail.com";
 const CHAPTER_QUOTA = 4;
 const SUBMIT_COOLDOWN_MS = 45000;
+const MAX_PAPER_DATA_URL_LEN = 460000; // jaga batas dokumen Firestore 1MB
 
-const PAPER_PRESETS = [
+const PAPER_CHOICES = [
   { id: "default", label: "Kertas Folio" },
-  { id: "linen", label: "Linen Hangat" },
-  { id: "mist", label: "Kabut Pagi" },
-  { id: "nocturne", label: "Malam Tinta" }
+  { id: "linen", label: "Linen" },
+  { id: "mist", label: "Kabut" },
+  { id: "dark", label: "Gelap" }
 ];
 
 const firebaseConfig = {
@@ -34,12 +35,14 @@ let user = null, authReady = false, posts = [], flatList = [], comments = [], qu
 let catFilter = "Semua", authorFilter = "", searchTerm = "", editingId = null, activeSubmissionId = null;
 let currentPost = null, replyTarget = null, unsubComments = null, unsubQueue = null;
 let initialPosts = false, initialQueue = false, initialComments = false;
-let openMenu = null; // { id, anchorEl }
+let openMenu = null;
 let viewMode = "toc"; // "toc" | "reader" | "author" | "submit" | "queue"
 let editorCollapsed = false;
-let selectedPaper = localStorage.getItem("aa-paper") || "default";
-let customPaperDataUrl = localStorage.getItem("aa-custom-paper") || "";
+let siteTheme = localStorage.getItem("aa-theme") || "light";
 let collapsedChapters = JSON.parse(localStorage.getItem("aa-collapsed") || "{}");
+
+// Kertas khusus per draft/editor/submit (tidak mengubah tema situs)
+let draftPaper = { style: "default", image: "" };
 
 const getDeviceId = () => {
   let id = localStorage.getItem("aa-device-id");
@@ -59,10 +62,7 @@ const toast = (msg) => {
   el.textContent = msg; el.classList.remove("hidden");
   clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add("hidden"), 2400);
 };
-const copyText = async (txt, label = "Tautan disalin.") => {
-  try { await navigator.clipboard?.writeText(txt); } catch {}
-  toast(label);
-};
+const copyText = async (txt, label = "Tautan disalin.") => { try { await navigator.clipboard?.writeText(txt); } catch {} toast(label); };
 const normIg = (val) => (val || "").trim().replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
 const getTimeGreeting = (h = new Date().getHours()) => h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 19 ? "Selamat sore" : "Selamat malam";
 const genTicketCode = () => {
@@ -77,50 +77,49 @@ const saveMyTicket = (t) => {
   localStorage.setItem(key, JSON.stringify(list));
 };
 
-// Kertas latar (preset + galeri lokal agar tidak memperlambat Firestore)
-function applyPaperBg(paperId = selectedPaper, customUrl = customPaperDataUrl) {
-  document.documentElement.setAttribute("data-paper", paperId === "custom" ? "default" : paperId);
-  const bgImg = paperId === "custom" && customUrl ? `url("${customUrl}")` : "none";
-  document.documentElement.style.setProperty("--paper-bg-img", bgImg);
+// Tema situs (hanya terang/gelap halaman luar, tidak memengaruhi kertas naskah)
+function applySiteTheme() {
+  document.documentElement.setAttribute("data-theme", siteTheme);
 }
-function renderPaperPresets(container, onPick) {
-  container.innerHTML = PAPER_PRESETS.map(p => `<button type="button" class="paper-swatch ${selectedPaper === p.id ? "active" : ""}" data-p="${p.id}">${p.label}</button>`).join("");
-  container.querySelectorAll(".paper-swatch").forEach(btn => {
-    btn.onclick = () => {
-      selectedPaper = btn.dataset.p;
-      localStorage.setItem("aa-paper", selectedPaper);
-      applyPaperBg(selectedPaper, customPaperDataUrl);
-      renderPaperPresets(container, onPick);
-      if (onPick) onPick(selectedPaper);
-    };
-  });
-}
-applyPaperBg();
-renderPaperPresets(document.getElementById("editor-paper-presets"));
-
-document.getElementById("file-picker").onchange = async (e) => {
-  const file = e.target.files?.[0]; if (!file) return;
-  try {
-    customPaperDataUrl = await compressImage(file, 1080, 0.72);
-    selectedPaper = "custom";
-    localStorage.setItem("aa-paper", "custom");
-    try { localStorage.setItem("aa-custom-paper", customPaperDataUrl); } catch {}
-    applyPaperBg("custom", customPaperDataUrl);
-    document.getElementById("upload-status").textContent = "Latar kertas aktif.";
-  } catch { document.getElementById("upload-status").textContent = "Gagal memuat gambar."; }
+applySiteTheme();
+document.getElementById("btn-mood").onclick = () => {
+  siteTheme = siteTheme === "light" ? "dark" : "light";
+  localStorage.setItem("aa-theme", siteTheme);
+  applySiteTheme();
+  toast(siteTheme === "dark" ? "Tema situs: Gelap" : "Tema situs: Terang");
 };
 
-function compressImage(file, maxW, q) {
+// Terapkan kertas khusus ke elemen <article id="book-spread"> saja
+function applySheetPaper(el, paperStyle = "default", paperImage = "") {
+  const valid = PAPER_CHOICES.some(p => p.id === paperStyle) ? paperStyle : "default";
+  el.setAttribute("data-sheet-paper", valid);
+  if (paperImage && (paperImage.startsWith("data:image/") || paperImage.startsWith("https://"))) {
+    el.style.setProperty("--sheet-img", `url("${paperImage}")`);
+  } else {
+    el.style.setProperty("--sheet-img", "none");
+  }
+}
+
+async function compressGalleryImage(file) {
   return new Promise((res, rej) => {
     const r = new FileReader();
     r.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const s = Math.min(1, maxW / img.width);
-        const c = document.createElement("canvas");
-        c.width = img.width * s; c.height = img.height * s;
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        res(c.toDataURL("image/jpeg", q));
+        let maxW = 720, quality = 0.65, dataUrl = "";
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const s = Math.min(1, maxW / img.width);
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(img.width * s));
+          c.height = Math.max(1, Math.round(img.height * s));
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          dataUrl = c.toDataURL("image/jpeg", quality);
+          if (dataUrl.length <= MAX_PAPER_DATA_URL_LEN) break;
+          maxW = Math.round(maxW * 0.72);
+          quality = Math.max(0.4, quality - 0.1);
+        }
+        if (dataUrl.length > MAX_PAPER_DATA_URL_LEN) rej(new Error("Ukuran foto terlalu besar untuk disimpan ke naskah."));
+        else res(dataUrl);
       };
       img.onerror = rej; img.src = r.result;
     };
@@ -128,7 +127,43 @@ function compressImage(file, maxW, q) {
   });
 }
 
-// View state tunggal
+function mountPaperPicker(container, stateObj, onChange) {
+  container.innerHTML = `
+    <span class="kicker">Kertas naskah</span>
+    ${PAPER_CHOICES.map(p => `<button type="button" class="paper-swatch ${stateObj.style === p.id ? "active" : ""}" data-s="${p.id}">${p.label}</button>`).join("")}
+    <label class="file-chip">Foto galeri<input type="file" accept="image/*" class="paper-file-input" hidden></label>
+    <button type="button" class="link-btn paper-clear-btn ${stateObj.image ? "" : "hidden"}">Hapus foto</button>
+    <span class="muted-note paper-status">${stateObj.image ? "Foto kertas terpasang" : ""}</span>
+  `;
+  container.querySelectorAll(".paper-swatch").forEach(btn => {
+    btn.onclick = () => {
+      stateObj.style = btn.dataset.s;
+      mountPaperPicker(container, stateObj, onChange);
+      if (onChange) onChange(stateObj);
+    };
+  });
+  const fileInput = container.querySelector(".paper-file-input");
+  const statusEl = container.querySelector(".paper-status");
+  fileInput.onchange = async (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    statusEl.textContent = "Mengompres...";
+    try {
+      stateObj.image = await compressGalleryImage(f);
+      mountPaperPicker(container, stateObj, onChange);
+      if (onChange) onChange(stateObj);
+      toast("Foto kertas siap disimpan bersama naskah.");
+    } catch (err) {
+      statusEl.textContent = err.message;
+    }
+  };
+  container.querySelector(".paper-clear-btn").onclick = () => {
+    stateObj.image = "";
+    mountPaperPicker(container, stateObj, onChange);
+    if (onChange) onChange(stateObj);
+  };
+}
+mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper);
+
 function setViewMode(mode, push = null) {
   viewMode = mode;
   closeCommentDrawer();
@@ -141,6 +176,9 @@ function setViewMode(mode, push = null) {
   document.getElementById("toc-list").classList.toggle("hidden", mode !== "toc");
   document.getElementById("admin-queue-pane").classList.toggle("hidden", mode !== "queue");
   document.getElementById("reader-pane").classList.toggle("hidden", !["reader", "author", "submit"].includes(mode));
+
+  const spread = document.getElementById("book-spread");
+  if (mode !== "reader") applySheetPaper(spread, "default", "");
 
   const isReader = mode === "reader";
   document.getElementById("reader-actions").classList.toggle("hidden", !isReader);
@@ -179,17 +217,8 @@ document.getElementById("btn-header-primary").onclick = () => {
 document.getElementById("btn-toggle-editor").onclick = () => { editorCollapsed = !editorCollapsed; syncHeaderContext(); };
 document.getElementById("btn-collapse-editor").onclick = () => { editorCollapsed = true; syncHeaderContext(); };
 
-const paperOrder = ["default", "linen", "mist", "nocturne"];
-document.getElementById("btn-mood").onclick = () => {
-  const idx = paperOrder.indexOf(selectedPaper);
-  selectedPaper = paperOrder[(idx + 1) % paperOrder.length];
-  localStorage.setItem("aa-paper", selectedPaper);
-  applyPaperBg(selectedPaper, customPaperDataUrl);
-  renderPaperPresets(document.getElementById("editor-paper-presets"));
-  toast(`Kertas: ${PAPER_PRESETS.find(p => p.id === selectedPaper)?.label || "Kustom"}`);
-};
+document.getElementById("greeting-label").textContent = `${getTimeGreeting()} • Aksara-Aing`;
 
-// Prakata editorial
 document.getElementById("btn-preface").onclick = () => {
   setViewMode("submit", { state: { page: "prakata" }, url: "?page=prakata" });
   document.getElementById("book-spread").innerHTML = `
@@ -201,10 +230,11 @@ document.getElementById("btn-preface").onclick = () => {
   `;
 };
 
-// Kirim naskah (minimalis + latar kertas)
 function showSubmitPage() {
+  const submitPaper = { style: "default", image: "" };
   setViewMode("submit", { state: { page: "kirim" }, url: "?page=kirim" });
-  document.getElementById("book-spread").innerHTML = `
+  const spread = document.getElementById("book-spread");
+  spread.innerHTML = `
     <div class="preface-sheet" style="max-width:700px;">
       <div class="kicker">Pengajuan naskah</div>
       <h2 class="reader-title">Kirim Naskah</h2>
@@ -222,17 +252,14 @@ function showSubmitPage() {
         <input id="s-title" type="text" placeholder="Judul">
       </div>
       <textarea id="s-body" placeholder="Tulis naskah di sini..."></textarea>
-      <div class="paper-picker">
-        <span class="kicker">Pilih kertas</span>
-        <div class="paper-presets" id="submit-paper-presets"></div>
-      </div>
+      <div class="paper-picker" id="submit-paper-box"></div>
       <div class="inline-actions" style="margin-top:14px;">
         <button id="s-submit-btn" class="solid" type="button">Kirim Naskah</button>
       </div>
       <div id="s-receipt" class="hidden" style="margin-top:18px; padding-top:14px; border-top:1px solid var(--rule); display:flex; gap:12px; align-items:center; flex-wrap:wrap;"></div>
     </div>
   `;
-  renderPaperPresets(document.getElementById("submit-paper-presets"));
+  mountPaperPicker(document.getElementById("submit-paper-box"), submitPaper, (st) => applySheetPaper(spread, st.style, st.image));
   document.getElementById("s-submit-btn").onclick = async () => {
     const last = Number(localStorage.getItem("aa-last-submit") || "0");
     if (Date.now() - last < SUBMIT_COOLDOWN_MS) return toast("Tunggu sebentar sebelum mengirim lagi.");
@@ -245,7 +272,10 @@ function showSubmitPage() {
       instagram: normIg(document.getElementById("s-ig").value),
       category: document.getElementById("s-cat").value,
       title: document.getElementById("s-title").value.trim(),
-      content, status: "pending", reviewNote: "", createdAt: serverTimestamp()
+      content,
+      paperStyle: submitPaper.style,
+      paperImage: submitPaper.image || "",
+      status: "pending", reviewNote: "", createdAt: serverTimestamp()
     };
     try {
       await setDoc(doc(db, "submissions", code), payload);
@@ -260,7 +290,6 @@ function showSubmitPage() {
   };
 }
 
-// Cek tiket mini di beranda
 document.getElementById("mini-ticket-btn").onclick = async () => {
   const code = document.getElementById("mini-ticket-input").value.trim().toUpperCase();
   const out = document.getElementById("mini-ticket-out");
@@ -274,7 +303,6 @@ document.getElementById("mini-ticket-btn").onclick = async () => {
   } catch { out.textContent = "Gagal memeriksa"; }
 };
 
-// Notifikasi: terpisah tegas antara admin (hanya naskah masuk) & pembaca (karya terbit)
 let readerNotifs = JSON.parse(localStorage.getItem("aa-notifs") || "[]");
 const pushReaderNotif = (item) => {
   readerNotifs = [item, ...readerNotifs].slice(0, 25);
@@ -309,11 +337,7 @@ document.getElementById("btn-clear-notif").onclick = () => {
   renderNotifs();
 };
 
-// Menu titik tiga melayang (tidak terpotong/ketutup)
-function closeFloatingMenu() {
-  document.querySelectorAll(".menu-pop").forEach(m => m.remove());
-  openMenu = null;
-}
+function closeFloatingMenu() { document.querySelectorAll(".menu-pop").forEach(m => m.remove()); openMenu = null; }
 function openFloatingMenu(anchorEl, actions) {
   if (openMenu && openMenu.anchorEl === anchorEl) { closeFloatingMenu(); return; }
   closeFloatingMenu();
@@ -328,12 +352,13 @@ function openFloatingMenu(anchorEl, actions) {
   pop.querySelectorAll("button").forEach((btn, i) => { btn.onclick = async (e) => { e.stopPropagation(); closeFloatingMenu(); await actions[i].onClick(); }; });
   openMenu = { anchorEl };
 }
+window.addEventListener("scroll", closeFloatingMenu, { passive: true });
+window.addEventListener("resize", closeFloatingMenu);
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".notif-wrap") && e.target.id !== "btn-notif") document.getElementById("notif-panel").classList.add("hidden");
   if (!e.target.closest(".menu-pop") && !e.target.closest(".menu-trigger")) closeFloatingMenu();
 });
 
-// Auth redaksi
 let taps = 0, tapTimer = null;
 document.getElementById("brand-title").onclick = () => {
   taps++; const pulse = document.getElementById("tap-pulse"); pulse.classList.add("active"); setTimeout(() => pulse.classList.remove("active"), 180);
@@ -355,13 +380,7 @@ function subscribeQueue() {
   if (unsubQueue) { unsubQueue(); unsubQueue = null; }
   if (!user) { queue = []; initialQueue = false; syncHeaderContext(); renderNotifs(); return; }
   unsubQueue = onSnapshot(collection(db, "submissions"), (snap) => {
-    if (initialQueue) {
-      snap.docChanges().forEach(ch => {
-        if (ch.type === "added" && ch.doc.data().status === "pending") {
-          toast(`Naskah baru masuk: ${ch.doc.data().title || ch.doc.id}`);
-        }
-      });
-    }
+    if (initialQueue) snap.docChanges().forEach(ch => { if (ch.type === "added" && ch.doc.data().status === "pending") toast(`Naskah baru masuk: ${ch.doc.data().title || ch.doc.id}`); });
     initialQueue = true;
     queue = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     syncHeaderContext(); renderNotifs();
@@ -390,6 +409,8 @@ function renderQueue() {
   box.querySelectorAll(".q-load").forEach(b => b.onclick = () => {
     const item = queue.find(q => q.id === b.dataset.id); if (!item) return;
     editorCollapsed = false; activeSubmissionId = item.id; editingId = null;
+    draftPaper = { style: item.paperStyle || "default", image: item.paperImage || "" };
+    mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper);
     document.getElementById("editor-heading").textContent = `Tinjau (${item.code || item.id})`;
     document.getElementById("btn-cancel-edit").classList.remove("hidden");
     postAuthor.value = item.author || ""; postIg.value = item.instagram || "";
@@ -417,6 +438,7 @@ function renderQueue() {
 onAuthStateChanged(auth, (u) => {
   user = u; authReady = true;
   if (u) editorCollapsed = false;
+  else { editingId = null; activeSubmissionId = null; }
   document.getElementById("btn-logout").classList.toggle("hidden", !u);
   document.getElementById("tab-review").classList.toggle("hidden", !u);
   if (!u && catFilter === "Tinjauan") catFilter = "Semua";
@@ -444,7 +466,6 @@ function getAutoChapter(publishedPosts) {
   while (true) { const label = `Jilid ${toRoman(i)}`; if ((counts.get(label) || 0) < CHAPTER_QUOTA) return label; i++; }
 }
 
-// Rapikan kuota jilid secara eksplisit oleh admin
 document.getElementById("btn-compact-bab").onclick = async () => {
   if (!user) return;
   if (!confirm("Susun ulang karya terbit agar setiap Jilid terisi maksimal 4 sub-bab?")) return;
@@ -467,6 +488,8 @@ document.getElementById("btn-publish").onclick = async () => {
     instagram: normIg(postIg.value),
     status, chapter, category: postCat.value,
     title: postTitle.value.trim(), content,
+    paperStyle: draftPaper.style || "default",
+    paperImage: draftPaper.image || "",
     pinned: postPinned.checked
   };
   try {
@@ -474,7 +497,8 @@ document.getElementById("btn-publish").onclick = async () => {
     else await addDoc(collection(db, "posts"), { ...payload, views: 0, shares: 0, createdAt: serverTimestamp() });
     if (activeSubmissionId && status === "published") await updateDoc(doc(db, "submissions", activeSubmissionId), { status: "approved", reviewNote: `Terbit di ${chapter}.` });
   } catch (e) { return toast(e.message); }
-  editingId = null; activeSubmissionId = null;
+  editingId = null; activeSubmissionId = null; draftPaper = { style: "default", image: "" };
+  mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper);
   [postAuthor, postIg, postChapter, postTitle, postBody].forEach(el => el.value = "");
   postChapterMode.value = "auto"; postChapter.classList.add("hidden"); postPinned.checked = false;
   document.getElementById("btn-cancel-edit").classList.add("hidden");
@@ -501,7 +525,6 @@ function renderAuthorStrip() {
   strip.querySelectorAll(".author-chip").forEach(btn => { btn.onclick = () => openAuthorSummary(btn.dataset.author); });
 }
 
-// Klik nama penulis -> langsung rangkum semua karyanya lintas jilid
 function openAuthorSummary(authorName) {
   authorFilter = authorName;
   const works = posts.filter(p => (user || isPublicPost(p)) && (p.author || "Anonim").trim() === authorName);
@@ -645,6 +668,8 @@ function renderTOC() {
 function startEdit(p) {
   if (!p) return;
   editorCollapsed = false; editingId = p.id; activeSubmissionId = null;
+  draftPaper = { style: p.paperStyle || "default", image: p.paperImage || "" };
+  mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper);
   document.getElementById("editor-heading").textContent = "Sunting Karya";
   document.getElementById("btn-cancel-edit").classList.remove("hidden");
   postAuthor.value = p.author || ""; postIg.value = p.instagram || "";
@@ -654,7 +679,7 @@ function startEdit(p) {
   syncHeaderContext();
   document.getElementById("editor-panel").scrollIntoView({ behavior: "smooth" });
 }
-document.getElementById("btn-cancel-edit").onclick = () => { editingId = null; activeSubmissionId = null; document.getElementById("btn-cancel-edit").classList.add("hidden"); document.getElementById("editor-heading").textContent = "Meja Redaksi"; };
+document.getElementById("btn-cancel-edit").onclick = () => { editingId = null; activeSubmissionId = null; draftPaper = { style: "default", image: "" }; mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper); document.getElementById("btn-cancel-edit").classList.add("hidden"); document.getElementById("editor-heading").textContent = "Meja Redaksi"; };
 
 function syncReaderMenu() {
   const wrap = document.getElementById("reader-menu-wrap");
@@ -672,7 +697,6 @@ function syncReaderMenu() {
   };
 }
 
-// Drawer catatan (selalu menampilkan catatan yang sudah ada)
 const drawerEl = document.getElementById("comment-drawer");
 const openCommentDrawer = () => { if (!currentPost) return; document.getElementById("drawer-post-title").textContent = currentPost.title || "Tanpa Judul"; drawerEl.classList.remove("hidden"); drawerEl.setAttribute("aria-hidden", "false"); document.body.classList.add("drawer-open"); };
 const closeCommentDrawer = () => { drawerEl.classList.add("hidden"); drawerEl.setAttribute("aria-hidden", "true"); document.body.classList.remove("drawer-open"); replyTarget = null; document.getElementById("reply-bar").classList.add("hidden"); };
@@ -697,6 +721,9 @@ async function openBook(post) {
   localStorage.setItem("aa-last-post", post.id);
   setViewMode("reader", { state: { id: post.id }, url: `?id=${post.id}` });
 
+  const spread = document.getElementById("book-spread");
+  applySheetPaper(spread, post.paperStyle || "default", post.paperImage || "");
+
   const seenKey = "aa-seen-" + post.id;
   if (!sessionStorage.getItem(seenKey)) { sessionStorage.setItem(seenKey, "1"); updateDoc(doc(db, "posts", post.id), { views: increment(1) }).catch(() => {}); }
 
@@ -710,7 +737,7 @@ async function openBook(post) {
   const author = (post.author || "Anonim").trim();
   const ig = normIg(post.instagram);
 
-  document.getElementById("book-spread").innerHTML = `
+  spread.innerHTML = `
     <div class="kicker">${esc(post.chapter || "Jilid")} • ${esc(post.category || "")}</div>
     <h1 class="reader-title">${esc(post.title || "Tanpa Judul")}</h1>
     <div class="byline">
@@ -754,7 +781,6 @@ function renderComments() {
   tree.querySelectorAll(".d-btn").forEach(b => b.onclick = () => deleteDoc(doc(db, "posts", currentPost.id, "comments", b.dataset.id)));
 }
 
-// Bagikan instan tanpa paksaan izin file
 const shareModal = document.getElementById("share-modal");
 document.getElementById("btn-close-share").onclick = () => shareModal.classList.add("hidden");
 function openShare(post) {
@@ -773,20 +799,18 @@ function openShare(post) {
 }
 
 async function buildShareCard(post) {
+  const isDark = post.paperStyle === "dark";
   const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = selectedPaper === "nocturne" ? "#151311" : "#f6f1e7";
+  ctx.fillStyle = isDark ? "#171412" : post.paperStyle === "linen" ? "#efe5d3" : post.paperStyle === "mist" ? "#e4ecef" : "#f6f1e7";
   ctx.fillRect(0, 0, 1080, 1350);
-  ctx.fillStyle = selectedPaper === "nocturne" ? "#e0865d" : "#9c3d22";
-  ctx.font = "bold 28px sans-serif";
+  ctx.fillStyle = "#9c3d22"; ctx.font = "bold 28px sans-serif";
   ctx.fillText(`${(post.chapter || "Jilid")} • ${(post.category || "")}`.toUpperCase(), 84, 130);
-  ctx.fillStyle = selectedPaper === "nocturne" ? "#efe7da" : "#1d1915";
-  ctx.font = "bold 62px Georgia, serif";
+  ctx.fillStyle = isDark ? "#f3eadc" : "#1d1915"; ctx.font = "bold 62px Georgia, serif";
   ctx.fillText((post.title || "Tanpa Judul").slice(0, 32), 84, 230);
   ctx.font = "italic 40px Georgia, serif";
-  const lines = (post.content || "").slice(0, 420).split("\n");
   let y = 340;
-  for (const l of lines) { ctx.fillText(l.slice(0, 44), 84, y); y += 60; }
+  for (const l of (post.content || "").slice(0, 420).split("\n")) { ctx.fillText(l.slice(0, 44), 84, y); y += 60; }
   ctx.font = "32px Georgia, serif";
   ctx.fillText(`— ${post.author || "Anonim"} • Aksara-Aing`, 84, 1240);
   return new Promise((res) => c.toBlob(res, "image/png"));
