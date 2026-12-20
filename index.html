@@ -21,7 +21,7 @@
         <button id="btn-header-primary" type="button">Kirim Naskah</button>
         <button id="btn-toggle-editor" type="button" class="hidden">Sembunyikan Editor</button>
         <button id="btn-preface" type="button">Prakata</button>
-        <button id="btn-mood" type="button">Kertas</button>
+        <button id="btn-mood" type="button">Tema</button>
         <div class="notif-wrap">
           <button id="btn-notif" type="button">Notif <span id="notif-dot" class="notif-dot hidden"></span></button>
           <div id="notif-panel" class="notif-panel hidden">
@@ -90,15 +90,7 @@
       <input id="post-title" type="text" placeholder="Judul karya">
       <textarea id="post-body" placeholder="Tulis isi karya..."></textarea>
 
-      <div class="paper-picker">
-        <span class="kicker">Latar kertas karya</span>
-        <div class="paper-presets" id="editor-paper-presets"></div>
-        <label class="file-chip">
-          Gambar dari galeri
-          <input id="file-picker" type="file" accept="image/*" hidden>
-        </label>
-        <span id="upload-status" class="muted-note"></span>
-      </div>
+      <div class="paper-picker" id="editor-paper-box"></div>
 
       <div class="inline-actions" style="margin-top:14px;">
         <label class="check-inline"><input id="post-pinned" type="checkbox"> Sematkan</label>
@@ -164,7 +156,6 @@
     <footer class="colophon">Aksara-Aing</footer>
   </div>
 
-  <!-- Drawer Catatan / Komentar -->
   <div id="comment-drawer" class="drawer-backdrop hidden" aria-hidden="true">
     <aside class="drawer-sheet" role="dialog" aria-label="Catatan pembaca">
       <div class="drawer-head">
@@ -189,7 +180,6 @@
     </aside>
   </div>
 
-  <!-- Modal Bagikan Instan -->
   <div id="share-modal" class="backdrop hidden">
     <div class="modal">
       <div class="sheet-head">
