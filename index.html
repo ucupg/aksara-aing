@@ -3,253 +3,274 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Aksara-Aing | Ruang Baca & Diskusi</title>
+  <title>Aksara-Aing — Edisi Buku & Diskusi</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f6f1e7;
-      --paper: #fffdf9;
-      --ink: #2c241e;
-      --muted: #786a5e;
-      --accent: #8b5a2b;
-      --accent-soft: #f0e6d6;
-      --border: #e4d9c5;
-      --shadow: 0 8px 30px rgba(44, 36, 30, 0.06);
-      --danger: #b91c1c;
+      --bg: #f4f1ea;
+      --surface: #fbf9f5;
+      --ink: #1b1917;
+      --muted: #6e675f;
+      --line: #ded7cb;
+      --accent: #9e472a;
+      --accent-soft: rgba(158, 71, 42, 0.1);
     }
     [data-theme="dark"] {
-      --bg: #171412;
-      --paper: #211d19;
-      --ink: #ebe3d5;
-      --muted: #a39585;
-      --accent: #d4a373;
-      --accent-soft: #2e2721;
-      --border: #383028;
-      --shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+      --bg: #121110;
+      --surface: #1b1917;
+      --ink: #efeae1;
+      --muted: #9e9589;
+      --line: #2e2a26;
+      --accent: #e08a67;
+      --accent-soft: rgba(224, 138, 103, 0.14);
     }
-
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--ink);
-      font-family: 'Lora', Georgia, serif;
-      line-height: 1.8;
-      transition: background 0.3s, color 0.3s;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      line-height: 1.65;
     }
+    #progress {
+      position: fixed; top: 0; left: 0; height: 2.5px; width: 0;
+      background: var(--accent); z-index: 90;
+    }
+    .shell { max-width: 860px; margin: 0 auto; padding: 24px 18px 96px; }
 
-    /* Progress bar membaca di paling atas */
-    #reading-progress {
-      position: fixed; top: 0; left: 0; height: 3px; width: 0%;
-      background: var(--accent); z-index: 1000; transition: width 0.1s;
+    .masthead {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+      gap: 16px; padding-bottom: 18px; border-bottom: 1.5px solid var(--ink); margin-bottom: 22px;
     }
-
-    .wrap { max-width: 780px; margin: 0 auto; padding: 28px 18px 80px; }
-
-    /* Header */
-    header {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 28px;
+    .masthead h1 {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; line-height: 0.95; margin: 0;
+      letter-spacing: -0.02em;
     }
-    .brand h1 {
-      font-family: 'Playfair Display', serif; font-size: 1.85rem; margin: 0; letter-spacing: -0.02em;
-    }
-    .brand p { margin: 2px 0 0; font-family: 'Inter', sans-serif; font-size: 0.82rem; color: var(--muted); }
-    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .masthead .sub { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: relative; }
 
     button {
-      font-family: 'Inter', sans-serif; font-size: 0.85rem; font-weight: 500;
-      padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--paper); color: var(--ink); cursor: pointer; transition: all 0.2s;
+      font-family: inherit; font-size: 0.82rem; font-weight: 600;
+      padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--ink); cursor: pointer;
     }
-    button:hover { border-color: var(--accent); color: var(--accent); }
-    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-    button.primary:hover { opacity: 0.9; color: #fff; }
-    button.danger { color: var(--danger); border-color: transparent; background: transparent; padding: 4px 8px; }
-    button.danger:hover { background: rgba(185, 28, 28, 0.08); }
+    button:hover { border-color: var(--ink); }
+    button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    button.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.ghost { border: none; background: transparent; padding: 4px 8px; color: var(--muted); }
+    button.ghost:hover { color: var(--accent); }
 
-    /* Navigasi Kategori */
-    .tabs {
-      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px;
+    .notif-dot {
+      display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent); margin-left: 5px; vertical-align: middle;
     }
-    .tab {
-      font-family: 'Inter', sans-serif; font-size: 0.85rem; padding: 7px 15px;
-      border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted);
+    .notif-panel {
+      position: absolute; right: 0; top: 44px; width: min(340px, 92vw);
+      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.18); padding: 12px; z-index: 80;
     }
-    .tab.active {
-      background: var(--ink); color: var(--paper); border-color: var(--ink);
+    .notif-item {
+      padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 0.82rem; cursor: pointer;
     }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-item.unread { background: var(--accent-soft); border-radius: 6px; }
 
-    /* Card Umum (Buku) */
-    .paper-card {
-      background: var(--paper); border: 1px solid var(--border); border-radius: 14px;
-      padding: 26px 28px; margin-bottom: 20px; box-shadow: var(--shadow);
-      position: relative; transition: transform 0.2s, border-color 0.2s;
+    .toolbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      margin-bottom: 24px;
     }
-    .paper-card:hover { transform: translateY(-2px); border-color: var(--accent); }
-
-    .badge {
-      display: inline-block; font-family: 'Inter', sans-serif; font-size: 0.72rem;
-      font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
-      padding: 4px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent);
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 6px 12px; border-radius: 4px; border: 1px solid var(--line);
+      background: transparent; color: var(--muted); font-size: 0.8rem;
     }
-    .meta-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      font-family: 'Inter', sans-serif; font-size: 0.78rem; color: var(--muted); margin-bottom: 12px;
-    }
-    .card-title {
-      font-family: 'Playfair Display', serif; font-size: 1.45rem; margin: 0 0 10px; line-height: 1.3;
-    }
-    .card-excerpt {
-      color: var(--ink); opacity: 0.88; margin: 0 0 16px; white-space: pre-wrap;
-      display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .card-footer {
-      display: flex; justify-content: space-between; align-items: center;
-      padding-top: 14px; border-top: 1px dashed var(--border);
-      font-family: 'Inter', sans-serif; font-size: 0.8rem; color: var(--muted);
-    }
-    .media-preview {
-      width: 100%; max-height: 280px; object-fit: cover; border-radius: 10px; margin: 12px 0;
+    .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .search-input {
+      min-width: 200px; padding: 7px 12px; border-radius: 6px;
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 0.84rem;
     }
 
-    /* Form Admin & Input */
+    .entry {
+      display: grid; grid-template-columns: 64px 1fr; gap: 18px;
+      padding: 22px 0; border-bottom: 1px solid var(--line); cursor: pointer;
+    }
+    @media (max-width: 600px) { .entry { grid-template-columns: 1fr; gap: 8px; } }
+    .entry-num {
+      font-family: 'Cormorant Garamond', serif; font-size: 1.8rem; font-weight: 600;
+      color: var(--muted); line-height: 1;
+    }
+    .entry-tag {
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--accent);
+    }
+    .pin-badge {
+      background: var(--accent-soft); color: var(--accent); padding: 2px 7px;
+      border-radius: 4px; font-size: 0.7rem; font-weight: 700; margin-left: 6px;
+    }
+    .entry-title {
+      font-family: 'Cormorant Garamond', serif; font-size: 1.75rem; font-weight: 700;
+      margin: 4px 0 6px; line-height: 1.15;
+    }
+    .entry-excerpt {
+      color: var(--muted); font-size: 0.92rem; margin: 0 0 10px;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .entry-thumb {
+      width: 100%; max-height: 240px; object-fit: cover; border-radius: 6px; margin: 8px 0 10px;
+    }
+    .entry-meta { font-size: 0.76rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+      padding: 22px; margin-bottom: 24px;
+    }
     input, textarea, select {
-      width: 100%; padding: 11px 14px; margin-bottom: 12px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--bg); color: var(--ink);
-      font-family: 'Inter', sans-serif; font-size: 0.92rem;
+      width: 100%; padding: 10px 12px; margin-bottom: 12px; border-radius: 6px;
+      border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-family: inherit;
     }
-    textarea { min-height: 150px; resize: vertical; font-family: 'Lora', serif; line-height: 1.7; }
-    label.field-label {
-      display: block; font-family: 'Inter', sans-serif; font-size: 0.78rem;
-      font-weight: 600; color: var(--muted); margin-bottom: 4px;
-    }
-
-    /* Mode Baca Buku (Reader View) */
-    .reader-paper {
-      background: var(--paper); border: 1px solid var(--border); border-radius: 16px;
-      padding: 40px 36px; box-shadow: var(--shadow);
-    }
-    @media (max-width: 600px) { .reader-paper { padding: 26px 20px; } }
-    .reader-title {
-      font-family: 'Playfair Display', serif; font-size: 2rem; margin: 12px 0 8px; line-height: 1.25;
-    }
-    .reader-content {
-      font-size: 1.08rem; white-space: pre-wrap; margin-top: 24px;
-    }
-    .reader-content.is-prose::first-letter {
-      font-family: 'Playfair Display', serif; font-size: 3.1rem; float: left;
-      line-height: 0.85; padding-right: 10px; padding-top: 4px; color: var(--accent);
-    }
-    .reader-media { width: 100%; border-radius: 12px; margin: 20px 0; }
-    .video-embed {
-      position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;
-      border-radius: 12px; margin: 20px 0;
-    }
-    .video-embed iframe, .video-embed video {
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;
+    textarea { min-height: 140px; resize: vertical; }
+    .upload-zone {
+      border: 1.5px dashed var(--line); border-radius: 8px; padding: 16px;
+      text-align: center; margin-bottom: 12px; background: var(--bg);
     }
 
-    /* Komentar & Diskusi */
-    .comments-section {
-      margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--border);
+    .book-page {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+      padding: clamp(24px, 5vw, 52px);
     }
-    .comment-item {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-      padding: 14px 16px; margin-bottom: 12px;
+    .book-title {
+      font-family: 'Cormorant Garamond', serif; font-size: clamp(2rem, 5vw, 2.9rem);
+      line-height: 1.08; margin: 10px 0 14px;
     }
-    .comment-head {
+    .book-body {
+      font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.38rem;
+      line-height: 1.72; white-space: pre-wrap; margin-top: 22px;
+    }
+    .book-media { width: 100%; border-radius: 8px; margin: 18px 0; }
+    .video-box { position: relative; padding-bottom: 56.25%; margin: 18px 0; }
+    .video-box iframe, .video-box video {
+      position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 8px;
+    }
+
+    .thread-wrap { margin-top: 40px; padding-top: 26px; border-top: 1.5px solid var(--line); }
+    .comment-card { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .comment-replies {
+      margin-left: 22px; padding-left: 14px; border-left: 2px solid var(--line); margin-top: 8px;
+    }
+    .author-pill {
+      font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+      background: var(--accent); color: #fff; margin-left: 6px;
+    }
+    .mention { color: var(--accent); font-weight: 600; }
+    .reply-banner {
       display: flex; justify-content: space-between; align-items: center;
-      font-family: 'Inter', sans-serif; font-size: 0.8rem; margin-bottom: 6px;
+      background: var(--accent-soft); padding: 8px 12px; border-radius: 6px;
+      font-size: 0.82rem; margin-bottom: 8px;
     }
-    .comment-author { font-weight: 600; color: var(--accent); }
-    .comment-text { margin: 0; font-size: 0.96rem; white-space: pre-wrap; }
-
     .hidden { display: none !important; }
-    .empty-state { text-align: center; padding: 48px 16px; color: var(--muted); font-style: italic; }
   </style>
 </head>
 <body>
-  <div id="reading-progress"></div>
-
-  <div class="wrap">
-    <header>
-      <div class="brand">
+  <div id="progress"></div>
+  <div class="shell">
+    <header class="masthead">
+      <div>
         <h1>Aksara-Aing</h1>
-        <p>Lembaran puisi, cerpen, catatan, dan ruang diskusi</p>
+        <div class="sub">Edisi Arsip • Puisi, Cerpen, Catatan &amp; Diskusi</div>
       </div>
-      <div class="header-actions">
-        <button id="btn-theme" title="Ganti Tema">Gelap</button>
-        <button id="btn-show-login">Login Admin</button>
+      <div class="actions">
+        <button id="btn-theme">Gelap</button>
+        <button id="btn-notif">Notif <span id="notif-dot" class="notif-dot hidden"></span></button>
+        <button id="btn-login-open">Admin</button>
         <button id="btn-logout" class="hidden">Logout</button>
+
+        <div id="notif-panel" class="notif-panel hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:0.86rem;">Pemberitahuan Balasan</strong>
+            <button id="btn-clear-notif" class="ghost" style="font-size:0.75rem;">Tandai dibaca</button>
+          </div>
+          <div id="notif-list"></div>
+        </div>
       </div>
     </header>
 
-    <!-- Login Box -->
-    <div id="login-box" class="paper-card hidden">
-      <h3 style="font-family:'Playfair Display',serif; margin-top:0;">Masuk sebagai Penulis</h3>
-      <input type="email" id="email" placeholder="Email admin">
-      <input type="password" id="password" placeholder="Password">
-      <div style="display:flex; gap:8px;">
-        <button id="btn-login" class="primary">Masuk</button>
-        <button id="btn-cancel-login">Batal</button>
-      </div>
-    </div>
+    <section id="login-panel" class="panel hidden">
+      <h3 style="margin-top:0;">Masuk Penulis</h3>
+      <input id="email" type="email" placeholder="Email admin">
+      <input id="password" type="password" placeholder="Password">
+      <button id="btn-login" class="primary">Masuk</button>
+      <button id="btn-login-cancel">Batal</button>
+    </section>
 
-    <!-- Editor Admin -->
-    <div id="editor-box" class="paper-card hidden">
-      <h3 style="font-family:'Playfair Display',serif; margin-top:0;">Tulis Karya / Buka Diskusi Baru</h3>
-      <label class="field-label">Kategori</label>
-      <select id="post-category">
+    <section id="editor-panel" class="panel hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 id="editor-heading" style="margin:0;">Lembaran Baru</h3>
+        <button id="btn-cancel-edit" class="ghost hidden">Batal Edit</button>
+      </div>
+      <select id="post-cat">
         <option value="Puisi">Puisi</option>
         <option value="Cerpen">Cerpen</option>
         <option value="Catatan">Catatan</option>
-        <option value="Diskusi">Diskusi (Pertanyaan untuk Pembaca)</option>
+        <option value="Diskusi">Diskusi (Pertanyaan Admin)</option>
       </select>
-      <label class="field-label">Judul</label>
-      <input type="text" id="post-title" placeholder="Judul karya atau topik pertanyaan...">
-      <label class="field-label">Isi Tulisan</label>
-      <textarea id="post-content" placeholder="Tulis seperti lembaran buku..."></textarea>
-      <label class="field-label">URL Foto (opsional)</label>
-      <input type="url" id="post-image" placeholder="https://contoh.com/gambar.jpg">
-      <label class="field-label">URL Video / YouTube (opsional)</label>
-      <input type="url" id="post-video" placeholder="https://youtube.com/watch?v=... atau link .mp4">
-      <button id="btn-publish" class="primary">Publish ke Rak Buku</button>
-    </div>
+      <input id="post-title" type="text" placeholder="Judul karya atau pertanyaan diskusi">
+      <textarea id="post-body" placeholder="Tulis lembaran di sini..."></textarea>
 
-    <!-- Tampilan Daftar Karya (Feed) -->
-    <div id="list-view">
-      <div class="tabs">
-        <button class="tab active" data-cat="Semua">Semua</button>
-        <button class="tab" data-cat="Puisi">Puisi</button>
-        <button class="tab" data-cat="Cerpen">Cerpen</button>
-        <button class="tab" data-cat="Catatan">Catatan</option>
-        <button class="tab" data-cat="Diskusi">Diskusi</button>
-        <button class="tab" data-cat="Pita">Pita Pembatas ★</button>
+      <div class="upload-zone">
+        <input id="file-picker" type="file" accept="image/*,video/*" style="margin-bottom:8px;">
+        <div id="upload-status" style="font-size:0.8rem; color:var(--muted);">
+          Pilih foto/video langsung dari galeri (foto otomatis dikompres).
+        </div>
+        <div id="upload-preview" style="margin-top:10px;"></div>
       </div>
-      <div id="feed">Membuka rak buku...</div>
-    </div>
 
-    <!-- Tampilan Mode Baca Buku (Detail) -->
-    <div id="reader-view" class="hidden">
-      <div style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
-        <button id="btn-back">← Kembali ke Rak</button>
-        <button id="btn-bookmark">Simpan Pita Pembatas</button>
+      <label style="display:flex; gap:8px; align-items:center; font-size:0.86rem; margin-bottom:14px;">
+        <input id="post-pinned" type="checkbox" style="width:auto; margin:0;">
+        Sematkan (Pin) di paling atas rak
+      </label>
+      <button id="btn-publish" class="accent">Terbitkan</button>
+    </section>
+
+    <main id="catalog-view">
+      <div class="toolbar">
+        <div class="chips">
+          <button class="chip active" data-cat="Semua">Semua</button>
+          <button class="chip" data-cat="Puisi">Puisi</button>
+          <button class="chip" data-cat="Cerpen">Cerpen</button>
+          <button class="chip" data-cat="Catatan">Catatan</button>
+          <button class="chip" data-cat="Diskusi">Diskusi</button>
+          <button class="chip" data-cat="Pita">Pita ★</button>
+        </div>
+        <input id="search-input" class="search-input" type="search" placeholder="Cari judul atau isi...">
       </div>
-      <article id="reader-content-area" class="reader-paper"></article>
-    </div>
+      <div id="feed">Memuat katalog...</div>
+    </main>
+
+    <section id="reader-view" class="hidden">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:14px;">
+        <button id="btn-back">← Katalog</button>
+        <div style="display:flex; gap:8px;">
+          <button id="btn-share">Salin Link</button>
+          <button id="btn-pin-bookmark">Pita ★</button>
+        </div>
+      </div>
+      <article id="reader-box" class="book-page"></article>
+    </section>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
     import {
-      getFirestore, collection, addDoc, getDocs, deleteDoc, doc,
-      query, orderBy, serverTimestamp, updateDoc, increment
+      getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc,
+      query, orderBy, serverTimestamp, increment
     } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const CLOUDINARY_CLOUD = "";
+    const CLOUDINARY_PRESET = "";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCX8ttFki3XgyuXDzmZpNde0mIjJQD7Le0",
@@ -265,281 +286,469 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    let currentUser = null;
-    let allPosts = [];
-    let activeCategory = "Semua";
-    let activePostId = null;
+    let user = null;
+    let posts = [];
+    let commentsCache = [];
+    let catFilter = "Semua";
+    let searchTerm = "";
+    let editingPostId = null;
+    let uploadedMedia = { url: "", type: "" };
+    let currentPost = null;
+    let replyTarget = null;
+    let unsubComments = null;
 
-    // Tema Gelap / Terang
+    // Tema
     const btnTheme = document.getElementById("btn-theme");
-    const savedTheme = localStorage.getItem("aksara-theme") || "light";
-    document.documentElement.setAttribute("data-theme", savedTheme);
-    btnTheme.textContent = savedTheme === "dark" ? "Terang" : "Gelap";
+    const initTheme = localStorage.getItem("aa-theme") || "light";
+    document.documentElement.setAttribute("data-theme", initTheme);
+    btnTheme.textContent = initTheme === "dark" ? "Terang" : "Gelap";
     btnTheme.onclick = () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
-      localStorage.setItem("aksara-theme", next);
+      localStorage.setItem("aa-theme", next);
       btnTheme.textContent = next === "dark" ? "Terang" : "Gelap";
     };
 
-    // Progress Bar Baca
-    window.addEventListener("scroll", () => {
-      const total = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = total > 0 ? (window.scrollY / total) * 100 : 0;
-      document.getElementById("reading-progress").style.width = pct + "%";
+    // Progress baca
+    addEventListener("scroll", () => {
+      const h = document.documentElement.scrollHeight - innerHeight;
+      document.getElementById("progress").style.width = (h > 0 ? (scrollY / h) * 100 : 0) + "%";
     });
 
-    // Pita Pembatas (Bookmarks lokal)
-    const getBookmarks = () => JSON.parse(localStorage.getItem("aksara-bookmarks") || "[]");
-    const toggleBookmark = (id) => {
-      let list = getBookmarks();
-      if (list.includes(id)) list = list.filter(x => x !== id);
-      else list.push(id);
-      localStorage.setItem("aksara-bookmarks", JSON.stringify(list));
-      updateBookmarkBtn(id);
+    // Notifikasi
+    const getNotifs = () => JSON.parse(localStorage.getItem("aa-notifs") || "[]");
+    const pushNotif = (item) => {
+      const list = [item, ...getNotifs()].slice(0, 30);
+      localStorage.setItem("aa-notifs", JSON.stringify(list));
+      renderNotifs();
     };
-    const updateBookmarkBtn = (id) => {
-      const btn = document.getElementById("btn-bookmark");
-      const saved = getBookmarks().includes(id);
-      btn.textContent = saved ? "★ Tersimpan di Pita" : "Simpan Pita Pembatas";
-      btn.classList.toggle("primary", saved);
+    const renderNotifs = () => {
+      const list = getNotifs();
+      const unread = list.some(n => !n.read);
+      document.getElementById("notif-dot").classList.toggle("hidden", !unread);
+      const box = document.getElementById("notif-list");
+      if (!list.length) {
+        box.innerHTML = `<div style="color:var(--muted); font-size:0.8rem; padding:8px;">Belum ada pemberitahuan.</div>`;
+        return;
+      }
+      box.innerHTML = list.map(n => `
+        <div class="notif-item ${n.read ? "" : "unread"}" data-post="${esc(n.postId)}">
+          <strong>${esc(n.from)}</strong> membalas <strong>@${esc(n.to)}</strong>: "${esc(n.preview)}"
+          <div style="color:var(--muted); font-size:0.72rem; margin-top:2px;">${timeAgo(n.ts)}</div>
+        </div>
+      `).join("");
+      box.querySelectorAll(".notif-item").forEach(el => {
+        el.onclick = () => {
+          const target = posts.find(p => p.id === el.dataset.post);
+          document.getElementById("notif-panel").classList.add("hidden");
+          if (target) openReader(target);
+        };
+      });
     };
+    document.getElementById("btn-notif").onclick = () => {
+      renderNotifs();
+      document.getElementById("notif-panel").classList.toggle("hidden");
+    };
+    document.getElementById("btn-clear-notif").onclick = () => {
+      const list = getNotifs().map(n => ({ ...n, read: true }));
+      localStorage.setItem("aa-notifs", JSON.stringify(list));
+      renderNotifs();
+    };
+    renderNotifs();
 
-    // Auth UI
-    const loginBox = document.getElementById("login-box");
-    const editorBox = document.getElementById("editor-box");
-    document.getElementById("btn-show-login").onclick = () => loginBox.classList.remove("hidden");
-    document.getElementById("btn-cancel-login").onclick = () => loginBox.classList.add("hidden");
+    // Auth
+    const loginPanel = document.getElementById("login-panel");
+    const editorPanel = document.getElementById("editor-panel");
+    document.getElementById("btn-login-open").onclick = () => loginPanel.classList.remove("hidden");
+    document.getElementById("btn-login-cancel").onclick = () => loginPanel.classList.add("hidden");
     document.getElementById("btn-logout").onclick = () => signOut(auth);
     document.getElementById("btn-login").onclick = async () => {
       try {
-        await signInWithEmailAndPassword(auth, document.getElementById("email").value, document.getElementById("password").value);
-        loginBox.classList.add("hidden");
-      } catch (e) {
-        alert("Login gagal: " + e.message);
+        await signInWithEmailAndPassword(auth, email.value, password.value);
+        loginPanel.classList.add("hidden");
+      } catch (e) { alert("Login gagal: " + e.message); }
+    };
+    onAuthStateChanged(auth, (u) => {
+      user = u;
+      editorPanel.classList.toggle("hidden", !u);
+      document.getElementById("btn-logout").classList.toggle("hidden", !u);
+      document.getElementById("btn-login-open").classList.toggle("hidden", !!u);
+      renderCatalog();
+      if (currentPost) renderCommentsTree();
+    });
+
+    // Upload galeri
+    document.getElementById("file-picker").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const status = document.getElementById("upload-status");
+      const preview = document.getElementById("upload-preview");
+      status.textContent = "Memproses file...";
+      try {
+        if (CLOUDINARY_CLOUD && CLOUDINARY_PRESET) {
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("upload_preset", CLOUDINARY_PRESET);
+          const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/auto/upload`, { method: "POST", body: fd });
+          const data = await res.json();
+          if (!data.secure_url) throw new Error(data.error?.message || "Upload gagal");
+          uploadedMedia = { url: data.secure_url, type: file.type.startsWith("video/") ? "video" : "image" };
+        } else {
+          if (file.type.startsWith("video/")) throw new Error("Upload video butuh Cloudinary preset.");
+          const compressed = await compressImage(file, 960, 0.72);
+          uploadedMedia = { url: compressed, type: "image" };
+        }
+        status.textContent = "Siap disertakan.";
+        preview.innerHTML = uploadedMedia.type === "video"
+          ? `<video src="${uploadedMedia.url}" controls style="max-width:100%; max-height:220px; border-radius:6px;"></video>`
+          : `<img src="${uploadedMedia.url}" style="max-width:100%; max-height:220px; border-radius:6px;">`;
+      } catch (err) {
+        status.textContent = err.message;
+        preview.innerHTML = "";
       }
     };
 
-    onAuthStateChanged(auth, (user) => {
-      currentUser = user;
-      editorBox.classList.toggle("hidden", !user);
-      document.getElementById("btn-logout").classList.toggle("hidden", !user);
-      document.getElementById("btn-show-login").classList.toggle("hidden", !!user);
-      loadPosts();
-    });
+    function compressImage(file, maxW, quality) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement("canvas");
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
 
-    // Filter Tab
-    document.querySelectorAll(".tab").forEach(tab => {
-      tab.onclick = () => {
-        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-        tab.classList.add("active");
-        activeCategory = tab.dataset.cat;
-        renderFeed();
-      };
-    });
-
-    // Publish Karya
+    // Publish / Edit (langsung muncul via onSnapshot)
     document.getElementById("btn-publish").onclick = async () => {
       const title = document.getElementById("post-title").value.trim();
-      const category = document.getElementById("post-category").value;
-      const content = document.getElementById("post-content").value.trim();
-      const imageUrl = document.getElementById("post-image").value.trim();
-      const videoUrl = document.getElementById("post-video").value.trim();
-      if (!content) return alert("Isi tulisan tidak boleh kosong.");
+      const category = document.getElementById("post-cat").value;
+      const content = document.getElementById("post-body").value.trim();
+      const pinned = document.getElementById("post-pinned").checked;
+      if (!content) return alert("Isi tulisan belum diisi.");
 
+      const payload = {
+        title, category, content, pinned,
+        mediaUrl: uploadedMedia.url || "",
+        mediaType: uploadedMedia.type || ""
+      };
       try {
-        await addDoc(collection(db, "posts"), {
-          title, category, content, imageUrl, videoUrl,
-          views: 0, createdAt: serverTimestamp()
-        });
-        ["post-title", "post-content", "post-image", "post-video"].forEach(id => document.getElementById(id).value = "");
-        loadPosts();
-      } catch (e) {
-        alert("Gagal publish: " + e.message);
-      }
+        if (editingPostId) {
+          await updateDoc(doc(db, "posts", editingPostId), payload);
+        } else {
+          await addDoc(collection(db, "posts"), { ...payload, views: 0, createdAt: serverTimestamp() });
+        }
+        resetEditor();
+      } catch (e) { alert("Gagal menyimpan: " + e.message); }
     };
 
-    // Load Semua Karya
-    async function loadPosts() {
-      try {
-        const q = query(collection(db, "posts"), orderBy("createdAt", "desc"));
-        const snap = await getDocs(q);
-        allPosts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderFeed();
-      } catch (e) {
-        document.getElementById("feed").innerHTML = `<p class="empty-state">Gagal memuat: ${escapeHtml(e.message)}</p>`;
+    function resetEditor() {
+      editingPostId = null;
+      uploadedMedia = { url: "", type: "" };
+      document.getElementById("editor-heading").textContent = "Lembaran Baru";
+      document.getElementById("btn-cancel-edit").classList.add("hidden");
+      ["post-title", "post-body", "file-picker"].forEach(id => document.getElementById(id).value = "");
+      document.getElementById("post-pinned").checked = false;
+      document.getElementById("upload-preview").innerHTML = "";
+      document.getElementById("upload-status").textContent = "Pilih foto/video langsung dari galeri (foto otomatis dikompres).";
+    }
+    document.getElementById("btn-cancel-edit").onclick = resetEditor;
+
+    // Filter & Cari
+    document.querySelectorAll(".chip").forEach(c => {
+      c.onclick = () => {
+        document.querySelectorAll(".chip").forEach(x => x.classList.remove("active"));
+        c.classList.add("active");
+        catFilter = c.dataset.cat;
+        renderCatalog();
+      };
+    });
+    document.getElementById("search-input").oninput = (e) => {
+      searchTerm = e.target.value.toLowerCase().trim();
+      renderCatalog();
+    };
+
+    const getBookmarks = () => JSON.parse(localStorage.getItem("aa-bookmarks") || "[]");
+
+    // Real-time listener katalog
+    onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) => {
+      posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      posts.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+      renderCatalog();
+      if (currentPost) {
+        const updated = posts.find(p => p.id === currentPost.id);
+        if (updated) currentPost = updated;
       }
-    }
+    });
 
-    function readTime(text) {
-      const words = (text || "").trim().split(/\s+/).length;
-      return Math.max(1, Math.ceil(words / 180)) + " mnt baca";
-    }
-
-    function formatDate(ts) {
-      return ts?.toDate ? ts.toDate().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "Baru saja";
-    }
-
-    function renderFeed() {
+    function renderCatalog() {
       const feed = document.getElementById("feed");
-      const bookmarks = getBookmarks();
-      const filtered = allPosts.filter(p => {
-        if (activeCategory === "Semua") return true;
-        if (activeCategory === "Pita") return bookmarks.includes(p.id);
-        return (p.category || "Puisi") === activeCategory;
+      const bm = getBookmarks();
+      const list = posts.filter(p => {
+        const okCat = catFilter === "Semua"
+          ? true
+          : catFilter === "Pita" ? bm.includes(p.id) : p.category === catFilter;
+        const okSearch = !searchTerm
+          || (p.title || "").toLowerCase().includes(searchTerm)
+          || (p.content || "").toLowerCase().includes(searchTerm);
+        return okCat && okSearch;
       });
 
-      if (!filtered.length) {
-        feed.innerHTML = `<div class="empty-state">Belum ada lembaran di kategori ini.</div>`;
+      if (!list.length) {
+        feed.innerHTML = `<p style="color:var(--muted); text-align:center; padding:40px 0;">Tidak ada lembaran yang cocok.</p>`;
         return;
       }
 
-      feed.innerHTML = "";
-      filtered.forEach(p => {
-        const card = document.createElement("div");
-        card.className = "paper-card";
-        card.style.cursor = "pointer";
-        const isSaved = bookmarks.includes(p.id);
+      feed.innerHTML = list.map((p, idx) => `
+        <article class="entry" data-id="${p.id}">
+          <div class="entry-num">${String(idx + 1).padStart(2, "0")}</div>
+          <div>
+            <div class="entry-tag">
+              ${esc(p.category || "Tulisan")}
+              ${p.pinned ? `<span class="pin-badge">Disematkan</span>` : ""}
+            </div>
+            <h2 class="entry-title">${esc(p.title || "Tanpa Judul")}</h2>
+            ${p.mediaUrl && p.mediaType === "image" ? `<img class="entry-thumb" src="${esc(p.mediaUrl)}" alt="">` : ""}
+            <p class="entry-excerpt">${esc(p.content)}</p>
+            <div class="entry-meta">
+              <span>${timeAgo(p.createdAt)}</span>
+              <span>${p.views || 0} pembaca</span>
+              <span>${bm.includes(p.id) ? "★ Di Pita" : ""}</span>
+            </div>
+          </div>
+        </article>
+      `).join("");
 
-        card.innerHTML = `
-          <div class="meta-row">
-            <span class="badge">${escapeHtml(p.category || "Tulisan")}</span>
-            <span>${formatDate(p.createdAt)} ${isSaved ? "• ★" : ""}</span>
-          </div>
-          ${p.title ? `<h2 class="card-title">${escapeHtml(p.title)}</h2>` : ""}
-          ${p.imageUrl ? `<img class="media-preview" src="${escapeHtml(p.imageUrl)}" alt="Ilustrasi">` : ""}
-          <p class="card-excerpt">${escapeHtml(p.content)}</p>
-          <div class="card-footer">
-            <span>👁 ${p.views || 0} pembaca • ${readTime(p.content)}</span>
-            <span style="color:var(--accent); font-weight:500;">${p.category === "Diskusi" ? "Ikut Diskusi →" : "Baca Halaman →"}</span>
-          </div>
-        `;
-        card.onclick = () => openReader(p);
-        feed.appendChild(card);
+      feed.querySelectorAll(".entry").forEach(el => {
+        el.onclick = () => {
+          const p = posts.find(x => x.id === el.dataset.id);
+          if (p) openReader(p);
+        };
       });
     }
 
-    // Mode Baca + Tambah Views + Komentar
     async function openReader(post) {
-      activePostId = post.id;
-      document.getElementById("list-view").classList.add("hidden");
+      currentPost = post;
+      replyTarget = null;
+      document.getElementById("catalog-view").classList.add("hidden");
       document.getElementById("reader-view").classList.remove("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      updateBookmarkBtn(post.id);
-      document.getElementById("btn-bookmark").onclick = () => toggleBookmark(post.id);
+      scrollTo({ top: 0, behavior: "smooth" });
 
-      // Tambah penghitung pembaca di Firestore
-      try {
-        await updateDoc(doc(db, "posts", post.id), { views: increment(1) });
-        post.views = (post.views || 0) + 1;
-      } catch (e) {}
+      const seenKey = "aa-seen-" + post.id;
+      if (!sessionStorage.getItem(seenKey)) {
+        sessionStorage.setItem(seenKey, "1");
+        try { await updateDoc(doc(db, "posts", post.id), { views: increment(1) }); } catch {}
+      }
 
-      const isProse = post.category === "Cerpen" || post.category === "Catatan";
-      const area = document.getElementById("reader-content-area");
-      area.innerHTML = `
-        <div class="meta-row">
-          <span class="badge">${escapeHtml(post.category || "Tulisan")}</span>
-          <span>${formatDate(post.createdAt)} • ${readTime(post.content)} • 👁 ${post.views || 0}</span>
-        </div>
-        ${post.title ? `<h1 class="reader-title">${escapeHtml(post.title)}</h1>` : ""}
-        ${post.imageUrl ? `<img class="reader-media" src="${escapeHtml(post.imageUrl)}" alt="Ilustrasi">` : ""}
-        ${renderVideo(post.videoUrl)}
-        <div class="reader-content ${isProse ? "is-prose" : ""}">${escapeHtml(post.content)}</div>
-        ${currentUser ? `<div style="margin-top:24px;"><button id="btn-del-post" class="danger">Hapus Karya Ini</button></div>` : ""}
+      const bmBtn = document.getElementById("btn-pin-bookmark");
+      const syncBm = () => {
+        const saved = getBookmarks().includes(post.id);
+        bmBtn.textContent = saved ? "★ Tersimpan" : "Pita ★";
+        bmBtn.classList.toggle("primary", saved);
+      };
+      syncBm();
+      bmBtn.onclick = () => {
+        let list = getBookmarks();
+        list = list.includes(post.id) ? list.filter(x => x !== post.id) : [...list, post.id];
+        localStorage.setItem("aa-bookmarks", JSON.stringify(list));
+        syncBm();
+      };
 
-        <div class="comments-section">
-          <h3 style="font-family:'Playfair Display',serif; margin-top:0;">
-            ${post.category === "Diskusi" ? "Ruang Jawaban Diskusi" : "Catatan & Komentar Pembaca"}
-          </h3>
-          <input type="text" id="comment-name" placeholder="Namamu (atau nama pena)">
-          <textarea id="comment-text" style="min-height:90px;" placeholder="${post.category === "Diskusi" ? "Tulis jawabanmu untuk pertanyaan di atas..." : "Tinggalkan jejak atau kesanmu..."}"></textarea>
-          <button id="btn-send-comment" class="primary">Kirim</button>
-          <div id="comments-list" style="margin-top:20px;">Memuat tanggapan...</div>
+      document.getElementById("btn-share").onclick = () => {
+        navigator.clipboard?.writeText(location.href);
+        alert("Link disalin.");
+      };
+
+      const box = document.getElementById("reader-box");
+      const mediaHtml = post.mediaUrl
+        ? (post.mediaType === "video"
+          ? `<div class="video-box"><video src="${esc(post.mediaUrl)}" controls></video></div>`
+          : `<img class="book-media" src="${esc(post.mediaUrl)}" alt="">`)
+        : "";
+
+      box.innerHTML = `
+        <div class="entry-tag">${esc(post.category)} • ${timeAgo(post.createdAt)} • ${post.views || 0} pembaca</div>
+        <h1 class="book-title">${esc(post.title || "Tanpa Judul")}</h1>
+        ${mediaHtml}
+        <div class="book-body">${esc(post.content)}</div>
+        ${user ? `
+          <div style="display:flex; gap:8px; margin-top:24px;">
+            <button id="btn-edit-post">Edit Lembaran</button>
+            <button id="btn-del-post" class="ghost" style="color:#b91c1c;">Hapus</button>
+          </div>
+        ` : ""}
+
+        <div class="thread-wrap">
+          <h3 style="margin-top:0;">${post.category === "Diskusi" ? "Ruang Jawaban & Diskusi" : "Komentar & Balasan"}</h3>
+          <div id="reply-banner" class="reply-banner hidden">
+            <span id="reply-label"></span>
+            <button id="btn-cancel-reply" class="ghost">Batal</button>
+          </div>
+          <input id="c-name" type="text" placeholder="Nama kamu (akan dipakai untuk @mention)" value="${esc(localStorage.getItem("aa-my-name") || "")}">
+          <textarea id="c-text" style="min-height:84px;" placeholder="Tulis komentar atau jawaban..."></textarea>
+          <button id="btn-send-c" class="primary">Kirim</button>
+          <div id="comments-tree" style="margin-top:18px;"></div>
         </div>
       `;
 
-      if (currentUser) {
+      if (user) {
+        document.getElementById("btn-edit-post").onclick = () => {
+          editingPostId = post.id;
+          uploadedMedia = { url: post.mediaUrl || "", type: post.mediaType || "" };
+          document.getElementById("editor-heading").textContent = "Edit Lembaran";
+          document.getElementById("btn-cancel-edit").classList.remove("hidden");
+          document.getElementById("post-cat").value = post.category || "Puisi";
+          document.getElementById("post-title").value = post.title || "";
+          document.getElementById("post-body").value = post.content || "";
+          document.getElementById("post-pinned").checked = !!post.pinned;
+          editorPanel.classList.remove("hidden");
+          backToCatalog();
+        };
         document.getElementById("btn-del-post").onclick = async () => {
-          if (confirm("Hapus karya ini permanen?")) {
+          if (confirm("Hapus lembaran ini?")) {
             await deleteDoc(doc(db, "posts", post.id));
-            backToList();
+            backToCatalog();
           }
         };
       }
 
-      document.getElementById("btn-send-comment").onclick = async () => {
-        const name = document.getElementById("comment-name").value.trim();
-        const text = document.getElementById("comment-text").value.trim();
-        if (!name || !text) return alert("Isi nama dan komentar terlebih dahulu.");
-        try {
-          await addDoc(collection(db, "posts", post.id, "comments"), {
-            name, text, createdAt: serverTimestamp()
-          });
-          document.getElementById("comment-text").value = "";
-          loadComments(post.id);
-        } catch (e) {
-          alert("Gagal mengirim komentar: " + e.message);
-        }
+      document.getElementById("btn-cancel-reply").onclick = () => {
+        replyTarget = null;
+        document.getElementById("reply-banner").classList.add("hidden");
       };
 
-      loadComments(post.id);
-    }
+      document.getElementById("btn-send-c").onclick = async () => {
+        const name = document.getElementById("c-name").value.trim();
+        const text = document.getElementById("c-text").value.trim();
+        if (!name || !text) return alert("Isi nama dan komentar.");
+        localStorage.setItem("aa-my-name", name);
 
-    async function loadComments(postId) {
-      const box = document.getElementById("comments-list");
-      try {
-        const q = query(collection(db, "posts", postId, "comments"), orderBy("createdAt", "desc"));
-        const snap = await getDocs(q);
-        if (snap.empty) {
-          box.innerHTML = `<p style="color:var(--muted); font-style:italic; font-size:0.9rem;">Belum ada tanggapan. Jadilah yang pertama menulis.</p>`;
-          return;
-        }
-        box.innerHTML = "";
-        snap.forEach(d => {
-          const c = d.data();
-          const item = document.createElement("div");
-          item.className = "comment-item";
-          item.innerHTML = `
-            <div class="comment-head">
-              <span class="comment-author">${escapeHtml(c.name)}</span>
-              <span style="color:var(--muted);">${formatDate(c.createdAt)}</span>
-            </div>
-            <p class="comment-text">${escapeHtml(c.text)}</p>
-          `;
-          if (currentUser) {
-            const del = document.createElement("button");
-            del.className = "danger";
-            del.textContent = "Hapus";
-            del.style.fontSize = "0.75rem";
-            del.onclick = async () => {
-              await deleteDoc(doc(db, "posts", postId, "comments", d.id));
-              loadComments(postId);
-            };
-            item.appendChild(del);
-          }
-          box.appendChild(item);
+        const parentId = replyTarget?.id || null;
+        const replyToName = replyTarget?.name || "";
+
+        await addDoc(collection(db, "posts", post.id, "comments"), {
+          name, text, parentId, replyToName,
+          isAuthor: !!user,
+          createdAt: serverTimestamp()
         });
-      } catch (e) {
-        box.innerHTML = `<p style="color:var(--danger); font-size:0.85rem;">Gagal memuat komentar.</p>`;
-      }
+
+        if (replyToName) {
+          pushNotif({
+            postId: post.id,
+            from: name,
+            to: replyToName,
+            preview: text.slice(0, 60),
+            ts: Date.now(),
+            read: false
+          });
+        }
+
+        document.getElementById("c-text").value = "";
+        replyTarget = null;
+        document.getElementById("reply-banner").classList.add("hidden");
+      };
+
+      if (unsubComments) unsubComments();
+      unsubComments = onSnapshot(
+        query(collection(db, "posts", post.id, "comments"), orderBy("createdAt", "asc")),
+        (snap) => {
+          commentsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderCommentsTree();
+        }
+      );
     }
 
-    function renderVideo(url) {
-      if (!url) return "";
-      const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-      if (yt) return `<div class="video-embed"><iframe src="https://www.youtube.com/embed/${yt[1]}" allowfullscreen></iframe></div>`;
-      return `<div class="video-embed"><video controls src="${escapeHtml(url)}"></video></div>`;
+    function renderCommentsTree() {
+      const tree = document.getElementById("comments-tree");
+      if (!tree || !currentPost) return;
+
+      const byParent = {};
+      commentsCache.forEach(c => {
+        const key = c.parentId || "root";
+        (byParent[key] ||= []).push(c);
+      });
+
+      const renderNode = (c) => {
+        const children = (byParent[c.id] || []).map(renderNode).join("");
+        const mentionHtml = c.replyToName ? `<span class="mention">@${esc(c.replyToName)}</span> ` : "";
+        return `
+          <div class="comment-card">
+            <div style="font-size:0.82rem;">
+              <strong>${esc(c.name)}</strong>
+              ${c.isAuthor ? `<span class="author-pill">Penulis</span>` : ""}
+              <span style="color:var(--muted); margin-left:6px;">${timeAgo(c.createdAt)}</span>
+            </div>
+            <p style="margin:6px 0; font-size:0.94rem; white-space:pre-wrap;">${mentionHtml}${esc(c.text)}</p>
+            <div style="display:flex; gap:10px;">
+              <button class="ghost btn-reply" data-id="${c.id}" data-name="${esc(c.name)}">Balas</button>
+              ${user ? `<button class="ghost btn-del-c" data-id="${c.id}" style="color:#b91c1c;">Hapus</button>` : ""}
+            </div>
+            ${children ? `<div class="comment-replies">${children}</div>` : ""}
+          </div>
+        `;
+      };
+
+      const roots = byParent["root"] || [];
+      tree.innerHTML = roots.length ? roots.map(renderNode).join("") : `<p style="color:var(--muted); font-size:0.88rem;">Belum ada komentar.</p>`;
+
+      tree.querySelectorAll(".btn-reply").forEach(btn => {
+        btn.onclick = () => {
+          replyTarget = { id: btn.dataset.id, name: btn.dataset.name };
+          document.getElementById("reply-label").textContent = `Membalas @${replyTarget.name}`;
+          document.getElementById("reply-banner").classList.remove("hidden");
+          document.getElementById("c-text").focus();
+        };
+      });
+
+      tree.querySelectorAll(".btn-del-c").forEach(btn => {
+        btn.onclick = async () => {
+          await deleteDoc(doc(db, "posts", currentPost.id, "comments", btn.dataset.id));
+        };
+      });
     }
 
-    function backToList() {
+    function backToCatalog() {
+      if (unsubComments) { unsubComments(); unsubComments = null; }
+      currentPost = null;
       document.getElementById("reader-view").classList.add("hidden");
-      document.getElementById("list-view").classList.remove("hidden");
-      loadPosts();
+      document.getElementById("catalog-view").classList.remove("hidden");
+      renderCatalog();
     }
-    document.getElementById("btn-back").onclick = backToList;
+    document.getElementById("btn-back").onclick = backToCatalog;
 
-    function escapeHtml(str) {
-      return (str || "").replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    function timeAgo(ts) {
+      const ms = ts?.toMillis ? ts.toMillis() : (typeof ts === "number" ? ts : Date.now());
+      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diffSec < 45) return "baru saja";
+      const min = Math.floor(diffSec / 60);
+      if (min < 60) return `${min} mnt lalu`;
+      const jam = Math.floor(min / 60);
+      if (jam < 24) return `${jam} jam lalu`;
+      const hari = Math.floor(jam / 24);
+      if (hari < 7) return `${hari} hr lalu`;
+      const mgg = Math.floor(hari / 7);
+      if (mgg < 5) return `${mgg} mgg lalu`;
+      return new Date(ms).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+    }
+
+    setInterval(() => {
+      renderCatalog();
+      renderCommentsTree();
+      renderNotifs();
+    }, 60000);
+
+    function esc(s) {
+      return (s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     }
   </script>
 </body>
