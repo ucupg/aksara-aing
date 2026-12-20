@@ -6,7 +6,6 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const RESET_EMAIL = "chananepharaim05@gmail.com";
-const WA_NUMBER = "6285723060572";
 const CHAPTER_QUOTA = 4;
 const SUBMIT_COOLDOWN_MS = 45000;
 const CLOUDINARY_CLOUD = "";
@@ -44,6 +43,8 @@ let catFilter = "Semua", authorFilter = "", searchTerm = "", editingId = null, a
 let uploadedMedia = { url: "", type: "" };
 let currentPost = null, replyTarget = null, unsubComments = null, unsubQueue = null;
 let initialPosts = false, initialComments = false, openMenuId = null;
+let viewMode = "toc"; // "toc" | "reader" | "submit" | "queue"
+let editorCollapsed = false;
 let collapsedChapters = JSON.parse(localStorage.getItem("aa-collapsed") || "{}");
 
 const getDeviceId = () => {
@@ -57,12 +58,12 @@ const getDeviceId = () => {
   return id;
 };
 const DEVICE_ID = getDeviceId();
-
 const isPublicPost = (p) => (p.status || "published") === "published";
 
+// Audio engine (preview + reader)
 const audioEl = new Audio();
 audioEl.loop = true; audioEl.volume = 0;
-let fadeTimer = null, playingTrackId = null;
+let fadeTimer = null, playingKey = null, onAudioStateChange = null;
 
 const fadeAudioTo = (targetVol, onDone) => {
   clearInterval(fadeTimer);
@@ -72,17 +73,36 @@ const fadeAudioTo = (targetVol, onDone) => {
     audioEl.volume = Math.max(0, Math.min(1, audioEl.volume + Math.sign(diff) * 0.06));
   }, 50);
 };
-const stopMusic = () => { playingTrackId = null; fadeAudioTo(0, () => { audioEl.pause(); }); };
+const stopAudio = () => {
+  playingKey = null;
+  fadeAudioTo(0, () => { audioEl.pause(); if (onAudioStateChange) onAudioStateChange(null); });
+};
+const toggleAudio = async (key, trackId, cb) => {
+  const tr = getTrack(trackId);
+  if (!tr.url) return toast("Pilih musik terlebih dahulu.");
+  if (playingKey === key && !audioEl.paused) { stopAudio(); if (cb) cb(false); return; }
+  try {
+    clearInterval(fadeTimer);
+    audioEl.src = tr.url;
+    audioEl.volume = 0;
+    onAudioStateChange = (activeKey) => { if (cb) cb(activeKey === key); };
+    await audioEl.play();
+    playingKey = key;
+    fadeAudioTo(0.45);
+    if (cb) cb(true);
+  } catch {
+    playingKey = null;
+    toast("Preview musik gagal dimuat.");
+    if (cb) cb(false);
+  }
+};
 
 const toast = (msg) => {
   const el = document.getElementById("toast");
   el.textContent = msg; el.classList.remove("hidden");
   clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add("hidden"), 2600);
 };
-const copyText = async (txt, label = "Disalin.") => {
-  try { await navigator.clipboard?.writeText(txt); } catch {}
-  toast(label);
-};
+const copyText = async (txt, label = "Disalin.") => { try { await navigator.clipboard?.writeText(txt); } catch {} toast(label); };
 const normIg = (val) => (val || "").trim().replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
 const getTimeGreeting = (h = new Date().getHours()) => h >= 4 && h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 19 ? "Selamat sore" : "Selamat malam";
 const genTicketCode = () => {
@@ -107,12 +127,82 @@ const populateMusicSelects = (genreSelect, trackSelect, selectedMusicId = "none"
     trackSelect.innerHTML = list.map(m => `<option value="${esc(m.id)}" ${m.id === selectedId ? "selected" : ""}>${esc(m.title)} — ${esc(m.artist)}</option>`).join("");
   };
   fillTracks(track.id);
-  genreSelect.onchange = () => fillTracks(MUSIC_CATALOG.find(m => m.genre === genreSelect.value)?.id || "none");
+  genreSelect.onchange = () => { stopAudio(); fillTracks(MUSIC_CATALOG.find(m => m.genre === genreSelect.value)?.id || "none"); };
 };
 
 const editorGenreEl = document.getElementById("post-genre");
 const editorMusicEl = document.getElementById("post-music");
 populateMusicSelects(editorGenreEl, editorMusicEl, "none");
+
+const previewEditorBtn = document.getElementById("btn-preview-editor-music");
+previewEditorBtn.onclick = () => {
+  toggleAudio("editor", editorMusicEl.value, (playing) => {
+    previewEditorBtn.textContent = playing ? "■ Stop" : "▶ Preview";
+  });
+};
+
+// Single source of truth untuk tampilan
+const setViewMode = (mode, { pushUrl = null } = {}) => {
+  viewMode = mode;
+  closeCommentDrawer();
+  if (mode !== "reader") stopAudio();
+  if (mode !== "reader" && unsubComments) { unsubComments(); unsubComments = null; }
+  if (mode !== "reader") currentPost = null;
+
+  if (pushUrl !== null) history.pushState(pushUrl.state, "", pushUrl.url);
+
+  const homeChrome = document.getElementById("home-chrome");
+  const queuePane = document.getElementById("admin-queue-pane");
+  const tocList = document.getElementById("toc-list");
+  const bookPane = document.getElementById("book-pane");
+
+  homeChrome.classList.toggle("hidden", mode !== "toc");
+  queuePane.classList.toggle("hidden", mode !== "queue");
+  tocList.classList.toggle("hidden", mode !== "toc");
+  bookPane.classList.toggle("hidden", mode !== "reader" && mode !== "submit");
+
+  if (mode === "submit") {
+    document.getElementById("reader-actions").classList.add("hidden");
+    document.getElementById("reader-menu-wrap").classList.add("hidden");
+  } else if (mode === "reader") {
+    document.getElementById("reader-actions").classList.remove("hidden");
+    syncReaderMenu();
+  }
+
+  syncHeaderContext();
+  window.scrollTo({ top: 0, behavior: "instant" });
+};
+
+const syncHeaderContext = () => {
+  const primaryBtn = document.getElementById("btn-header-primary");
+  const toggleEdBtn = document.getElementById("btn-toggle-editor");
+  const editorPanel = document.getElementById("editor-panel");
+
+  if (user) {
+    primaryBtn.textContent = `Tinjauan Naskah (${queue.filter(q => q.status === "pending" || q.status === "revision").length})`;
+    primaryBtn.className = "accent";
+    toggleEdBtn.classList.remove("hidden");
+    toggleEdBtn.textContent = editorCollapsed ? "Buka Editor" : "Tutup Editor";
+    editorPanel.classList.toggle("hidden", editorCollapsed);
+  } else {
+    primaryBtn.textContent = "Kirim Naskah";
+    primaryBtn.className = "";
+    toggleEdBtn.classList.add("hidden");
+    editorPanel.classList.add("hidden");
+  }
+};
+
+document.getElementById("btn-header-primary").onclick = () => {
+  if (user) {
+    renderQueue();
+    setViewMode("queue", { state: { view: "queue" }, url: "?view=queue" });
+  } else {
+    showSubmitPage();
+  }
+};
+
+document.getElementById("btn-toggle-editor").onclick = () => { editorCollapsed = !editorCollapsed; syncHeaderContext(); };
+document.getElementById("btn-collapse-editor").onclick = () => { editorCollapsed = true; syncHeaderContext(); };
 
 const moods = ["auto", "morning", "noon", "dusk", "night"];
 const moodNames = { morning: "Pagi", noon: "Siang", dusk: "Senja", night: "Malam" };
@@ -128,40 +218,14 @@ const applyMood = () => {
 applyMood(); setInterval(applyMood, 60000);
 document.getElementById("btn-mood").onclick = () => { moodMode = moods[(moods.indexOf(moodMode) + 1) % moods.length]; localStorage.setItem("aa-mood", moodMode); applyMood(); };
 
-const setStandaloneView = (pageKey) => {
-  closeCommentDrawer(); stopMusic(); currentPost = null;
-  history.pushState({ page: pageKey }, "", `?page=${pageKey}`);
-  document.getElementById("admin-queue-pane").classList.add("hidden");
-  document.getElementById("toc-list").classList.add("hidden");
-  document.getElementById("toc-bar").classList.add("hidden");
-  document.getElementById("author-strip").classList.add("hidden");
-  document.getElementById("book-pane").classList.remove("hidden");
-  document.getElementById("reader-actions").classList.add("hidden");
-  document.getElementById("reader-menu-wrap").classList.add("hidden");
-  window.scrollTo({ top: 0, behavior: "smooth" });
-};
-
-const showPreface = () => {
-  setStandaloneView("prakata");
-  document.getElementById("book-spread").innerHTML = `
-    <div class="editorial-box">
-      <div class="eyebrow">Prakata</div>
-      <h2 class="book-title" style="text-align:center;">Aksara-Aing</h2>
-      <blockquote>“Satu karya per terbitan, tersusun dalam bab berkuota.”</blockquote>
-      <p class="book-body">Setiap bab memuat maksimal ${CHAPTER_QUOTA} sub-bab. Kirim naskah tanpa login lengkap dengan musik/genre; redaksi akan meninjau sebelum diterbitkan.</p>
-    </div>
-  `;
-};
-document.getElementById("btn-preface").onclick = showPreface;
-
-const showGuidePage = (prefillCode = "") => {
-  setStandaloneView("panduan");
-  const myTickets = getMyTickets();
-  document.getElementById("book-spread").innerHTML = `
+const showSubmitPage = () => {
+  setViewMode("submit", { state: { page: "kirim" }, url: "?page=kirim" });
+  const spread = document.getElementById("book-spread");
+  spread.innerHTML = `
     <div class="editorial-box">
       <div class="eyebrow">Pengajuan Tanpa Login</div>
-      <h2 class="book-title">Kirim Naskah &amp; Kotak Pengajuan Saya</h2>
-      <p class="sub" style="margin-top:0;">Perangkat ini tercatat sebagai <strong>${esc(DEVICE_ID)}</strong>. Salin kode tiket untuk mengecek atau merevisi naskah.</p>
+      <h2 class="book-title">Kirim Naskah</h2>
+      <p class="sub" style="margin-top:0;">Bab diatur otomatis oleh redaksi. Dengarkan musik sebelum mengirim.</p>
 
       <input id="s-hp" class="hp-field" type="text" tabindex="-1" autocomplete="off">
       <div class="form-grid">
@@ -177,121 +241,40 @@ const showGuidePage = (prefillCode = "") => {
         </select>
         <input id="s-title" type="text" placeholder="Judul karya">
       </div>
-      <div class="form-grid">
+      <div class="music-picker-row">
         <select id="s-genre"></select>
         <select id="s-music"></select>
+        <button id="s-preview-btn" type="button">▶ Preview</button>
       </div>
-      <textarea id="s-body" style="min-height:180px;" placeholder="Tulis naskah lengkap di sini..."></textarea>
+      <textarea id="s-body" style="min-height:190px;" placeholder="Tulis naskah lengkap di sini..."></textarea>
 
-      <div class="preview-box">
-        <div class="eyebrow">Pratinjau Format Naskah</div>
-        <div id="s-preview-title" style="font-weight:700; margin-top:4px;">Tanpa Judul</div>
-        <div id="s-preview-body" class="preview-body">Belum ada isi.</div>
-      </div>
+      <button id="s-submit-btn" type="button" class="accent" style="width:100%;">Kirim Naskah</button>
 
-      <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-        <button id="s-submit-btn" type="button" class="accent">Kirim Naskah</button>
-        <button id="s-save-rev-btn" type="button" class="primary hidden">Kirim Revisi Tiket</button>
-      </div>
-
-      <div id="s-result" class="ticket-card hidden"></div>
-
-      <div class="status-box">
-        <div class="eyebrow" style="margin-bottom:6px;">Kotak Pengajuan Saya (Perangkat Ini)</div>
-        <div class="track-row">
-          <input id="track-code" type="text" placeholder="Masukkan / tempel kode tiket (mis. AA-7K3M)">
-          <button id="track-btn" type="button" class="primary">Lihat Tiket</button>
-        </div>
-        <div id="track-result"></div>
-        <div id="my-box-list" class="my-box-list"></div>
-      </div>
+      <div id="s-receipt" class="receipt-box hidden"></div>
     </div>
   `;
 
   const sGenre = document.getElementById("s-genre");
   const sMusic = document.getElementById("s-music");
+  const sPreview = document.getElementById("s-preview-btn");
   populateMusicSelects(sGenre, sMusic, "none");
 
-  const titleEl = document.getElementById("s-title");
-  const bodyEl = document.getElementById("s-body");
-  const revBtn = document.getElementById("s-save-rev-btn");
-  let editingTicketCode = null;
-
-  const syncPreview = () => {
-    document.getElementById("s-preview-title").textContent = titleEl.value.trim() || "Tanpa Judul";
-    document.getElementById("s-preview-body").textContent = bodyEl.value.trim() || "Belum ada isi.";
-  };
-  titleEl.oninput = syncPreview; bodyEl.oninput = syncPreview;
-
-  const renderTicketCard = (targetEl, data) => {
-    const cls = data.status === "approved" ? "approved" : data.status === "rejected" ? "rejected" : "";
-    const tr = getTrack(data.musicId);
-    const sameDevice = data.deviceId === DEVICE_ID;
-    targetEl.classList.remove("hidden");
-    targetEl.innerHTML = `
-      <div style="display:flex; justify-content:space-between; gap:8px; align-items:center; flex-wrap:wrap;">
-        <strong>Kode: ${esc(data.code)}</strong>
-        <span class="status-badge ${cls}">${esc(statusLabel(data.status))}</span>
-      </div>
-      <div class="sub" style="margin-top:6px;">${esc(data.title || "Tanpa Judul")} • ${esc(data.author || "Anonim")} • ${esc(data.category || "")} • Musik: ${esc(tr.title)}</div>
-      ${data.reviewNote ? `<p style="margin:8px 0 0; font-size:0.84rem;"><strong>Catatan Redaksi:</strong> ${esc(data.reviewNote)}</p>` : ""}
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-        <button type="button" class="copy-code-btn" data-code="${esc(data.code)}">Salin Kode Tiket</button>
-        ${data.status === "revision" && sameDevice ? `<button type="button" class="primary load-rev-btn">Revisi di Form</button>` : ""}
-      </div>
-    `;
-    targetEl.querySelector(".copy-code-btn")?.addEventListener("click", () => copyText(data.code, `Kode ${data.code} disalin.`));
-    targetEl.querySelector(".load-rev-btn")?.addEventListener("click", () => {
-      editingTicketCode = data.code;
-      document.getElementById("s-name").value = data.author || "";
-      document.getElementById("s-ig").value = data.instagram || "";
-      document.getElementById("s-cat").value = data.category || "Puisi";
-      titleEl.value = data.title || ""; bodyEl.value = data.content || "";
-      populateMusicSelects(sGenre, sMusic, data.musicId || "none");
-      revBtn.classList.remove("hidden"); syncPreview();
-      toast(`Mode revisi aktif untuk ${data.code}.`);
+  sPreview.onclick = () => {
+    toggleAudio("submit", sMusic.value, (playing) => {
+      sPreview.textContent = playing ? "■ Stop" : "▶ Preview";
     });
-  };
-
-  const renderMyBox = async () => {
-    const listEl = document.getElementById("my-box-list");
-    if (!myTickets.length) { listEl.innerHTML = `<span class="sub">Belum ada pengajuan di perangkat ini.</span>`; return; }
-    const rows = await Promise.all(myTickets.map(async (t) => {
-      try {
-        const snap = await getDoc(doc(db, "submissions", t.code));
-        if (!snap.exists()) return { ...t, status: "pending" };
-        const d = snap.data();
-        return d.deviceId === DEVICE_ID ? d : null;
-      } catch { return { ...t, status: "pending" }; }
-    }));
-    const mine = rows.filter(Boolean);
-    if (!mine.length) { listEl.innerHTML = `<span class="sub">Belum ada tiket milik perangkat ini.</span>`; return; }
-    listEl.innerHTML = mine.map(d => `
-      <div class="my-box-item">
-        <div>
-          <strong>${esc(d.code)}</strong> • ${esc(d.title || "Tanpa Judul")}
-          <div class="sub" style="margin:2px 0 0;">${esc(d.category || "")} • ${d.reviewNote ? `Catatan: ${esc(d.reviewNote)}` : "Menunggu redaksi"}</div>
-        </div>
-        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <span class="status-badge ${d.status === "approved" ? "approved" : d.status === "rejected" ? "rejected" : ""}">${esc(statusLabel(d.status))}</span>
-          <button type="button" class="copy-mine" data-code="${esc(d.code)}">Salin</button>
-          <button type="button" class="open-mine" data-code="${esc(d.code)}">Detail</button>
-        </div>
-      </div>
-    `).join("");
-    listEl.querySelectorAll(".copy-mine").forEach(b => b.onclick = () => copyText(b.dataset.code, `Kode ${b.dataset.code} disalin.`));
-    listEl.querySelectorAll(".open-mine").forEach(b => b.onclick = () => { document.getElementById("track-code").value = b.dataset.code; lookupTicket(b.dataset.code); });
   };
 
   document.getElementById("s-submit-btn").onclick = async () => {
     if (document.getElementById("s-hp").value.trim()) return;
     const lastSubmit = Number(localStorage.getItem("aa-last-submit") || "0");
-    if (Date.now() - lastSubmit < SUBMIT_COOLDOWN_MS) return toast("Tunggu sebentar sebelum mengirim naskah lagi.");
+    if (Date.now() - lastSubmit < SUBMIT_COOLDOWN_MS) return toast("Tunggu sebentar sebelum mengirim lagi.");
+
     const author = (document.getElementById("s-name").value || "Anonim").trim();
     const instagram = normIg(document.getElementById("s-ig").value);
     const category = document.getElementById("s-cat").value;
-    const title = titleEl.value.trim();
-    const content = bodyEl.value.trim();
+    const title = document.getElementById("s-title").value.trim();
+    const content = document.getElementById("s-body").value.trim();
     const musicId = sMusic.value || "none";
     if (content.length < 10) return toast("Isi naskah minimal 10 karakter.");
 
@@ -301,50 +284,51 @@ const showGuidePage = (prefillCode = "") => {
       await setDoc(doc(db, "submissions", code), payload);
       localStorage.setItem("aa-last-submit", String(Date.now()));
       saveMyTicket({ code, title: title || "Tanpa Judul" });
-      renderTicketCard(document.getElementById("s-result"), { ...payload, status: "pending" });
-      titleEl.value = ""; bodyEl.value = ""; syncPreview();
-      myTickets.unshift({ code, title: title || "Tanpa Judul" });
-      renderMyBox();
-      toast(`Terkirim. Kode: ${code}`);
-    } catch (e) { toast(`Gagal mengirim: ${e.message}`); }
+      const receipt = document.getElementById("s-receipt");
+      receipt.classList.remove("hidden");
+      receipt.innerHTML = `
+        <div>
+          <span class="status-badge">Sedang Ditinjau</span>
+          <strong style="margin-left:8px;">${esc(code)}</strong>
+        </div>
+        <button type="button" class="primary" id="btn-copy-receipt">Salin Tiket</button>
+      `;
+      document.getElementById("btn-copy-receipt").onclick = () => copyText(code, `Tiket ${code} disalin.`);
+      document.getElementById("s-title").value = "";
+      document.getElementById("s-body").value = "";
+      toast(`Terkirim. Tiket: ${code}`);
+    } catch (e) {
+      toast(`Gagal mengirim: ${e.message}`);
+    }
   };
-
-  revBtn.onclick = async () => {
-    if (!editingTicketCode) return;
-    const author = (document.getElementById("s-name").value || "Anonim").trim();
-    const instagram = normIg(document.getElementById("s-ig").value);
-    const category = document.getElementById("s-cat").value;
-    const title = titleEl.value.trim();
-    const content = bodyEl.value.trim();
-    const musicId = sMusic.value || "none";
-    if (content.length < 10) return toast("Isi naskah minimal 10 karakter.");
-    try {
-      await updateDoc(doc(db, "submissions", editingTicketCode), { author, instagram, category, title, content, musicId, status: "pending", revisedAt: serverTimestamp() });
-      saveMyTicket({ code: editingTicketCode, title: title || "Tanpa Judul" });
-      toast(`Revisi ${editingTicketCode} dikirim ulang.`);
-      editingTicketCode = null; revBtn.classList.add("hidden");
-      renderMyBox();
-    } catch (e) { toast(`Gagal revisi: ${e.message}`); }
-  };
-
-  const lookupTicket = async (rawCode) => {
-    const code = (rawCode || "").trim().toUpperCase();
-    const out = document.getElementById("track-result");
-    if (!code) return toast("Masukkan kode tiket.");
-    try {
-      const snap = await getDoc(doc(db, "submissions", code));
-      if (!snap.exists()) { out.innerHTML = `<div class="ticket-card"><span class="sub">Kode tiket tidak ditemukan.</span></div>`; return; }
-      const wrap = document.createElement("div");
-      renderTicketCard(wrap, snap.data());
-      out.innerHTML = ""; out.appendChild(wrap);
-    } catch (e) { out.innerHTML = `<div class="ticket-card"><span class="sub">Gagal mengecek: ${esc(e.message)}</span></div>`; }
-  };
-
-  document.getElementById("track-btn").onclick = () => lookupTicket(document.getElementById("track-code").value);
-  renderMyBox();
-  if (prefillCode) { document.getElementById("track-code").value = prefillCode; lookupTicket(prefillCode); }
 };
-document.getElementById("btn-guide").onclick = () => showGuidePage();
+
+document.getElementById("btn-preface").onclick = () => {
+  setViewMode("submit", { state: { page: "prakata" }, url: "?page=prakata" });
+  document.getElementById("book-spread").innerHTML = `
+    <div class="editorial-box">
+      <div class="eyebrow">Prakata</div>
+      <h2 class="book-title" style="text-align:center;">Aksara-Aing</h2>
+      <blockquote>“Satu karya per terbitan, tersusun dalam bab berkuota.”</blockquote>
+      <p class="book-body">Setiap bab memuat maksimal ${CHAPTER_QUOTA} sub-bab. Kirim naskah tanpa login lengkap dengan musik/genre; redaksi akan meninjau sebelum diterbitkan.</p>
+    </div>
+  `;
+};
+
+// Cek status mini di beranda
+const checkTicketMini = async (rawCode) => {
+  const code = (rawCode || "").trim().toUpperCase();
+  const out = document.getElementById("mini-ticket-out");
+  if (!code) return toast("Masukkan kode tiket.");
+  out.textContent = "Mengecek...";
+  try {
+    const snap = await getDoc(doc(db, "submissions", code));
+    if (!snap.exists()) { out.textContent = "Tidak ditemukan"; return; }
+    const d = snap.data();
+    out.textContent = `${d.code}: ${statusLabel(d.status)}${d.reviewNote ? ` (${d.reviewNote})` : ""}`;
+  } catch { out.textContent = "Gagal cek"; }
+};
+document.getElementById("mini-ticket-btn").onclick = () => checkTicketMini(document.getElementById("mini-ticket-input").value);
 
 const chapterModeEl = document.getElementById("post-chapter-mode");
 const chapterInputEl = document.getElementById("post-chapter");
@@ -363,15 +347,8 @@ const renderNotifs = () => {
   const list = getNotifs();
   document.getElementById("notif-dot").classList.toggle("hidden", !list.some(n => !n.read));
   const box = document.getElementById("notif-list");
-  box.innerHTML = list.length ? list.map(n => `
-    <div class="notif-item ${n.read ? "" : "unread"}" data-id="${esc(n.postId)}">
-      <strong>${esc(n.title)}</strong>: ${esc(n.preview)}
-      <div style="color:var(--muted); font-size:0.7rem;">${timeAgo(n.ts)}</div>
-    </div>
-  `).join("") : `<div style="color:var(--muted); font-size:0.8rem;">Belum ada pemberitahuan.</div>`;
-  box.querySelectorAll(".notif-item").forEach(el => {
-    el.onclick = () => { const p = posts.find(x => x.id === el.dataset.id); document.getElementById("notif-panel").classList.add("hidden"); if (p) openBook(p); };
-  });
+  box.innerHTML = list.length ? list.map(n => `<div class="notif-item ${n.read ? "" : "unread"}" data-id="${esc(n.postId)}"><strong>${esc(n.title)}</strong>: ${esc(n.preview)}<div style="color:var(--muted); font-size:0.7rem;">${timeAgo(n.ts)}</div></div>`).join("") : `<div style="color:var(--muted); font-size:0.8rem;">Belum ada pemberitahuan.</div>`;
+  box.querySelectorAll(".notif-item").forEach(el => { el.onclick = () => { const p = posts.find(x => x.id === el.dataset.id); document.getElementById("notif-panel").classList.add("hidden"); if (p) openBook(p); }; });
 };
 document.getElementById("btn-notif").onclick = (e) => { e.stopPropagation(); renderNotifs(); document.getElementById("notif-panel").classList.toggle("hidden"); };
 document.getElementById("btn-clear-notif").onclick = () => { localStorage.setItem("aa-notifs", JSON.stringify(getNotifs().map(n => ({ ...n, read: true })))); renderNotifs(); };
@@ -390,7 +367,6 @@ onSnapshot(doc(db, "meta", "auth"), (snap) => {
 });
 
 const loginPanel = document.getElementById("login-panel");
-const editorPanel = document.getElementById("editor-panel");
 const openLogin = () => { loginPanel.classList.remove("hidden"); loginPanel.scrollIntoView({ behavior: "smooth" }); };
 
 let taps = 0, tapTimer = null;
@@ -415,25 +391,26 @@ document.getElementById("btn-reset-pw-admin").onclick = () => triggerReset(docum
 
 function subscribeQueue() {
   if (unsubQueue) { unsubQueue(); unsubQueue = null; }
-  if (!user) { queue = []; return; }
-  unsubQueue = onSnapshot(query(collection(db, "submissions"), orderBy("createdAt", "desc")), (snap) => {
-    queue = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    const pendingCount = queue.filter(q => q.status === "pending" || q.status === "revision").length;
-    document.getElementById("queue-count").textContent = String(pendingCount);
-    renderQueue();
-  }, () => { document.getElementById("queue-list").innerHTML = `<span class="sub">Gagal memuat antrean.</span>`; });
+  if (!user) { queue = []; syncHeaderContext(); return; }
+  unsubQueue = onSnapshot(collection(db, "submissions"), (snap) => {
+    queue = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    document.getElementById("queue-count").textContent = String(queue.filter(q => q.status === "pending" || q.status === "revision").length);
+    syncHeaderContext();
+    if (viewMode === "queue") renderQueue();
+  }, (err) => {
+    document.getElementById("queue-list").innerHTML = `<span class="sub">Gagal memuat antrean: ${esc(err.message)}</span>`;
+  });
 }
 
 function renderQueue() {
-  const pending = queue.filter(q => q.status === "pending" || q.status === "revision");
   const box = document.getElementById("queue-list");
-  if (!pending.length) { box.innerHTML = `<span class="sub">Tidak ada naskah menunggu tinjauan.</span>`; return; }
-  box.innerHTML = pending.map(item => `
+  if (!queue.length) { box.innerHTML = `<span class="sub">Belum ada naskah di antrean.</span>`; return; }
+  box.innerHTML = queue.map(item => `
     <div class="queue-item">
       <div>
         <strong>${esc(item.title || "Tanpa Judul")}</strong>
-        <span class="status-badge" style="margin-left:6px;">${esc(item.code || item.id)}</span>
-        <div class="sub" style="margin:2px 0 0;">${esc(item.author || "Anonim")} • ${esc(item.category || "")} • ${esc(statusLabel(item.status))}</div>
+        <span class="status-badge ${item.status === "approved" ? "approved" : item.status === "rejected" ? "rejected" : ""}" style="margin-left:6px;">${esc(statusLabel(item.status))}</span>
+        <div class="sub" style="margin:2px 0 0;">Tiket ${esc(item.code || item.id)} • ${esc(item.author || "Anonim")} • ${esc(item.category || "")}</div>
       </div>
       <div class="queue-actions">
         <button type="button" class="primary q-load" data-id="${esc(item.id)}">Muat ke Editor</button>
@@ -446,7 +423,7 @@ function renderQueue() {
   box.querySelectorAll(".q-load").forEach(btn => {
     btn.onclick = () => {
       const item = queue.find(q => q.id === btn.dataset.id); if (!item) return;
-      activeSubmissionId = item.id; editingId = null;
+      editorCollapsed = false; activeSubmissionId = item.id; editingId = null;
       document.getElementById("editor-heading").textContent = `Tinjau Naskah (${item.code || item.id})`;
       document.getElementById("btn-cancel-edit").classList.remove("hidden");
       document.getElementById("post-author").value = item.author || ""; document.getElementById("post-ig").value = item.instagram || "";
@@ -454,7 +431,9 @@ function renderQueue() {
       document.getElementById("post-cat").value = item.category || "Puisi"; document.getElementById("post-status").value = "published";
       populateMusicSelects(editorGenreEl, editorMusicEl, item.musicId || "none");
       document.getElementById("post-title").value = item.title || ""; document.getElementById("post-body").value = item.content || "";
-      editorPanel.scrollIntoView({ behavior: "smooth" }); toast("Naskah dimuat ke editor.");
+      syncHeaderContext();
+      document.getElementById("editor-panel").scrollIntoView({ behavior: "smooth" });
+      toast("Naskah dimuat ke editor.");
     };
   });
   box.querySelectorAll(".q-revise").forEach(btn => {
@@ -474,12 +453,17 @@ function renderQueue() {
 
 onAuthStateChanged(auth, (u) => {
   user = u; authReady = true;
-  editorPanel.classList.toggle("hidden", !u);
+  if (u) editorCollapsed = false;
   document.getElementById("btn-logout").classList.toggle("hidden", !u);
   document.getElementById("tab-review").classList.toggle("hidden", !u);
   document.getElementById("tab-queue").classList.toggle("hidden", !u);
   if (!u && (catFilter === "Tinjauan" || catFilter === "Antrean")) catFilter = "Semua";
-  subscribeQueue(); renderAuthorStrip(); renderTOC(); syncReaderMenu();
+  if (!u && viewMode === "queue") setViewMode("toc");
+  syncHeaderContext();
+  subscribeQueue();
+  renderAuthorStrip();
+  renderTOC();
+  syncReaderMenu();
   if (initialPosts) syncFromUrl();
 });
 
@@ -542,13 +526,14 @@ document.getElementById("btn-publish").onclick = async () => {
 
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
-  t.classList.add("active"); catFilter = t.dataset.cat; renderTOC();
+  t.classList.add("active"); catFilter = t.dataset.cat;
+  if (catFilter === "Antrean" && user) { renderQueue(); setViewMode("queue"); }
+  else { setViewMode("toc"); renderTOC(); }
 });
 document.getElementById("search-input").oninput = (e) => { searchTerm = e.target.value.toLowerCase().trim(); renderTOC(); };
 
 function renderAuthorStrip() {
   const strip = document.getElementById("author-strip");
-  if (currentPost) return;
   const pool = posts.filter(p => user || isPublicPost(p));
   const counts = new Map();
   for (const p of pool) { const name = (p.author || "Anonim").trim(); counts.set(name, (counts.get(name) || 0) + 1); }
@@ -558,8 +543,8 @@ function renderAuthorStrip() {
   strip.classList.remove("hidden");
   strip.innerHTML = `
     <span class="eyebrow" style="margin-right:4px;">Penulis:</span>
-    <button class="author-chip ${!authorFilter ? "active" : ""}" data-author="">Semua</button>
-    ${names.map(n => `<button class="author-chip ${authorFilter === n ? "active" : ""}" data-author="${esc(n)}">Karya: ${esc(n)} (${counts.get(n)})</button>`).join("")}
+    <button type="button" class="author-chip ${!authorFilter ? "active" : ""}" data-author="">Semua</button>
+    ${names.map(n => `<button type="button" class="author-chip ${authorFilter === n ? "active" : ""}" data-author="${esc(n)}">Karya: ${esc(n)} (${counts.get(n)})</button>`).join("")}
   `;
   strip.querySelectorAll(".author-chip").forEach(btn => { btn.onclick = () => { authorFilter = btn.dataset.author; renderAuthorStrip(); renderTOC(); }; });
 }
@@ -587,8 +572,10 @@ onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) 
 function syncFromUrl() {
   const params = new URLSearchParams(location.search);
   const page = params.get("page");
-  if (page === "panduan") { showGuidePage(params.get("ticket") || ""); return; }
-  if (page === "prakata") { showPreface(); return; }
+  const view = params.get("view");
+  if (page === "kirim" || page === "panduan") { showSubmitPage(); return; }
+  if (page === "prakata") { document.getElementById("btn-preface").click(); return; }
+  if (view === "queue" && user) { renderQueue(); setViewMode("queue"); return; }
   const qId = params.get("id");
   if (!qId) return;
   const found = posts.find(p => p.id === qId && (user || isPublicPost(p)));
@@ -597,9 +584,8 @@ function syncFromUrl() {
 }
 window.addEventListener("popstate", () => {
   if (!posts.length) return;
-  const qId = new URLSearchParams(location.search).get("id");
-  const page = new URLSearchParams(location.search).get("page");
-  if (!qId && !page) { backToTOC(false); return; }
+  const params = new URLSearchParams(location.search);
+  if (!params.get("id") && !params.get("page") && !params.get("view")) { backToTOC(false); return; }
   syncFromUrl();
 });
 
@@ -611,18 +597,6 @@ function buildChapters(items) {
 }
 
 function renderTOC() {
-  const queuePane = document.getElementById("admin-queue-pane");
-  const list = document.getElementById("toc-list");
-
-  if (catFilter === "Antrean" && user) {
-    queuePane.classList.remove("hidden");
-    list.classList.add("hidden");
-    renderQueue();
-    return;
-  }
-  queuePane.classList.add("hidden");
-  list.classList.remove("hidden");
-
   const bm = getBM();
   const visible = posts.filter(p => {
     const st = p.status || "published";
@@ -642,6 +616,7 @@ function renderTOC() {
   contBtn.classList.toggle("hidden", !lastPost);
   contBtn.onclick = () => lastPost && openBook(lastPost);
 
+  const list = document.getElementById("toc-list");
   if (!chapters.length) { list.innerHTML = `<div class="editorial-box"><blockquote>Belum ada karya pada bagian ini.</blockquote></div>`; return; }
 
   list.innerHTML = chapters.map(ch => {
@@ -671,7 +646,7 @@ function renderTOC() {
                 </div>
                 <div style="display:flex; align-items:center; gap:6px;">
                   ${s.mediaUrl && s.mediaType === "image" ? `<img class="toc-thumb" src="${esc(s.mediaUrl)}" alt="">` : ""}
-                  ${user ? `<div class="menu-wrap"><button class="ghost btn-dots" data-id="${s.id}">•••</button><div class="menu-pop ${openMenuId === s.id ? "" : "hidden"}"><button class="act-status" data-id="${s.id}">${isReview ? "Terbitkan" : "Tarik ke Tinjauan"}</button><button class="act-edit" data-id="${s.id}">Edit</button><button class="act-pin" data-id="${s.id}">${s.pinned ? "Lepas Pin" : "Sematkan"}</button><button class="act-del" data-id="${s.id}" style="color:#b91c1c;">Hapus</button></div></div>` : ""}
+                  ${user ? `<div class="menu-wrap"><button type="button" class="ghost btn-dots" data-id="${s.id}">•••</button><div class="menu-pop ${openMenuId === s.id ? "" : "hidden"}"><button type="button" class="act-status" data-id="${s.id}">${isReview ? "Terbitkan" : "Tarik ke Tinjauan"}</button><button type="button" class="act-edit" data-id="${s.id}">Edit</button><button type="button" class="act-pin" data-id="${s.id}">${s.pinned ? "Lepas Pin" : "Sematkan"}</button><button type="button" class="act-del" data-id="${s.id}" style="color:#b91c1c;">Hapus</button></div></div>` : ""}
                 </div>
               </div>
             `;
@@ -692,14 +667,15 @@ function renderTOC() {
 
 function startEdit(p) {
   if (!p) return;
-  editingId = p.id; activeSubmissionId = null; uploadedMedia = { url: p.mediaUrl || "", type: p.mediaType || "" };
+  editorCollapsed = false; editingId = p.id; activeSubmissionId = null; uploadedMedia = { url: p.mediaUrl || "", type: p.mediaType || "" };
   document.getElementById("editor-heading").textContent = "Edit Karya"; document.getElementById("btn-cancel-edit").classList.remove("hidden");
   document.getElementById("post-author").value = p.author || ""; document.getElementById("post-ig").value = p.instagram || "";
   chapterModeEl.value = "custom"; chapterInputEl.classList.remove("hidden"); chapterInputEl.value = p.chapter || "";
   document.getElementById("post-cat").value = p.category || "Puisi"; document.getElementById("post-status").value = p.status || "published";
   populateMusicSelects(editorGenreEl, editorMusicEl, p.musicId || "none");
   document.getElementById("post-title").value = p.title || ""; document.getElementById("post-body").value = p.content || "";
-  document.getElementById("post-pinned").checked = !!p.pinned; editorPanel.classList.remove("hidden"); editorPanel.scrollIntoView({ behavior: "smooth" });
+  document.getElementById("post-pinned").checked = !!p.pinned; syncHeaderContext();
+  document.getElementById("editor-panel").scrollIntoView({ behavior: "smooth" });
 }
 document.getElementById("btn-cancel-edit").onclick = () => { editingId = null; activeSubmissionId = null; document.getElementById("btn-cancel-edit").classList.add("hidden"); document.getElementById("editor-heading").textContent = "Kurasi & Terbitkan Karya"; };
 
@@ -708,7 +684,7 @@ function syncReaderMenu() {
   if (!user || !currentPost) { wrap.classList.add("hidden"); return; }
   const isReview = (currentPost.status || "published") === "review";
   wrap.classList.remove("hidden");
-  wrap.innerHTML = `<button class="ghost" id="r-dots">•••</button><div class="menu-pop ${openMenuId === "reader" ? "" : "hidden"}"><button id="r-status">${isReview ? "Terbitkan" : "Tarik ke Tinjauan"}</button><button id="r-edit">Edit</button><button id="r-pin">${currentPost.pinned ? "Lepas Pin" : "Sematkan"}</button><button id="r-del" style="color:#b91c1c;">Hapus</button></div>`;
+  wrap.innerHTML = `<button type="button" class="ghost" id="r-dots">•••</button><div class="menu-pop ${openMenuId === "reader" ? "" : "hidden"}"><button type="button" id="r-status">${isReview ? "Terbitkan" : "Tarik ke Tinjauan"}</button><button type="button" id="r-edit">Edit</button><button type="button" id="r-pin">${currentPost.pinned ? "Lepas Pin" : "Sematkan"}</button><button type="button" id="r-del" style="color:#b91c1c;">Hapus</button></div>`;
   document.getElementById("r-dots").onclick = (e) => { e.stopPropagation(); openMenuId = openMenuId === "reader" ? null : "reader"; syncReaderMenu(); };
   document.getElementById("r-status").onclick = async () => { try { await updateDoc(doc(db, "posts", currentPost.id), { status: isReview ? "published" : "review" }); } catch (e) { toast(e.message); } };
   document.getElementById("r-edit").onclick = () => startEdit(currentPost);
@@ -732,13 +708,9 @@ document.getElementById("c-send").onclick = async () => {
 };
 
 async function openBook(post) {
-  closeCommentDrawer(); stopMusic(); currentPost = post; replyTarget = null; initialComments = false;
-  localStorage.setItem("aa-last-post", post.id); history.pushState({ id: post.id }, "", `?id=${post.id}`);
-
-  document.getElementById("admin-queue-pane").classList.add("hidden");
-  document.getElementById("toc-list").classList.add("hidden"); document.getElementById("toc-bar").classList.add("hidden"); document.getElementById("author-strip").classList.add("hidden");
-  document.getElementById("book-pane").classList.remove("hidden"); document.getElementById("reader-actions").classList.remove("hidden");
-  syncReaderMenu(); window.scrollTo({ top: 0, behavior: "smooth" });
+  currentPost = post; replyTarget = null; initialComments = false;
+  localStorage.setItem("aa-last-post", post.id);
+  setViewMode("reader", { pushUrl: { state: { id: post.id }, url: `?id=${post.id}` } });
 
   const seenKey = "aa-seen-" + post.id;
   if (!sessionStorage.getItem(seenKey)) { sessionStorage.setItem(seenKey, "1"); try { await updateDoc(doc(db, "posts", post.id), { views: increment(1) }); } catch {} }
@@ -763,16 +735,12 @@ async function openBook(post) {
     ${track.url ? `<div class="music-bar"><div class="music-meta"><span class="music-title">♪ ${esc(track.title)}</span><span class="music-sub">${esc(track.genre)} • ${esc(track.artist)}</span></div><button type="button" class="primary" id="btn-play-music">Putar Musik</button></div>` : ""}
     ${mediaHtml}
     <div class="book-body">${esc(post.content)}</div>
-    <div class="pager"><button id="prev-chap" ${prev ? "" : "disabled"}>← Sebelumnya</button><button id="next-chap" ${next ? "" : "disabled"}>Berikutnya →</button></div>
+    <div class="pager"><button type="button" id="prev-chap" ${prev ? "" : "disabled"}>← Sebelumnya</button><button type="button" id="next-chap" ${next ? "" : "disabled"}>Berikutnya →</button></div>
   `;
 
   const playBtn = document.getElementById("btn-play-music");
   if (playBtn && track.url) {
-    playBtn.onclick = async () => {
-      if (playingTrackId === track.id && !audioEl.paused) { stopMusic(); playBtn.textContent = "Putar Musik"; return; }
-      try { clearInterval(fadeTimer); audioEl.src = track.url; audioEl.volume = 0; await audioEl.play(); playingTrackId = track.id; fadeAudioTo(0.45); playBtn.textContent = "Jeda Musik"; }
-      catch { toast("Audio gagal diputar di perangkat ini."); }
-    };
+    playBtn.onclick = () => toggleAudio(`reader-${post.id}`, track.id, (playing) => { playBtn.textContent = playing ? "Jeda Musik" : "Putar Musik"; });
   }
 
   document.getElementById("open-author-works").onclick = () => { authorFilter = authorName; backToTOC(true); renderAuthorStrip(); renderTOC(); };
@@ -781,7 +749,6 @@ async function openBook(post) {
   document.getElementById("btn-share").onclick = () => openShare(post);
 
   document.getElementById("toolbar-c-count").textContent = "0";
-  if (unsubComments) unsubComments();
   unsubComments = onSnapshot(query(collection(db, "posts", post.id, "comments"), orderBy("createdAt", "asc")), (snap) => {
     if (initialComments) snap.docChanges().forEach(ch => { if (ch.type === "added") { const c = ch.doc.data(); pushNotif({ postId: post.id, title: c.replyTo ? `${c.name} balas @${c.replyTo}` : `Komentar ${c.name}`, preview: (c.text || "").slice(0, 60), ts: Date.now(), read: false }); } });
     initialComments = true; comments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -792,7 +759,7 @@ async function openBook(post) {
 function renderComments() {
   const tree = document.getElementById("c-tree"); if (!tree || !currentPost) return;
   const map = {}; comments.forEach(c => (map[c.parentId || "root"] ||= []).push(c));
-  const draw = (c) => `<div class="comment"><div style="font-size:0.8rem;"><strong>${esc(c.name)}</strong>${c.isAuthor ? `<span class="pill">Redaksi</span>` : ""} <span style="color:var(--muted);">${timeAgo(c.createdAt)}</span></div><p style="margin:6px 0; white-space:pre-wrap; font-size:0.88rem;">${c.replyTo ? `<span class="mention">@${esc(c.replyTo)}</span> ` : ""}${esc(c.text)}</p><button class="ghost r-btn" data-id="${c.id}" data-name="${esc(c.name)}">Balas</button>${user ? `<button class="ghost d-btn" data-id="${c.id}" style="color:#b91c1c;">Hapus</button>` : ""}${(map[c.id] || []).length ? `<div class="replies">${map[c.id].map(draw).join("")}</div>` : ""}</div>`;
+  const draw = (c) => `<div class="comment"><div style="font-size:0.8rem;"><strong>${esc(c.name)}</strong>${c.isAuthor ? `<span class="pill">Redaksi</span>` : ""} <span style="color:var(--muted);">${timeAgo(c.createdAt)}</span></div><p style="margin:6px 0; white-space:pre-wrap; font-size:0.88rem;">${c.replyTo ? `<span class="mention">@${esc(c.replyTo)}</span> ` : ""}${esc(c.text)}</p><button type="button" class="ghost r-btn" data-id="${c.id}" data-name="${esc(c.name)}">Balas</button>${user ? `<button type="button" class="ghost d-btn" data-id="${c.id}" style="color:#b91c1c;">Hapus</button>` : ""}${(map[c.id] || []).length ? `<div class="replies">${map[c.id].map(draw).join("")}</div>` : ""}</div>`;
   tree.innerHTML = (map.root || []).length ? map.root.map(draw).join("") : `<p style="color:var(--muted); font-size:0.86rem;">Belum ada komentar.</p>`;
   tree.querySelectorAll(".r-btn").forEach(b => b.onclick = () => { replyTarget = { id: b.dataset.id, name: b.dataset.name }; document.getElementById("reply-txt").textContent = `Membalas @${replyTarget.name}`; document.getElementById("reply-bar").classList.remove("hidden"); });
   tree.querySelectorAll(".d-btn").forEach(b => b.onclick = async () => { try { await deleteDoc(doc(db, "posts", currentPost.id, "comments", b.dataset.id)); } catch (e) { toast(e.message); } });
@@ -854,10 +821,11 @@ function drawLines(ctx, lines, x, y, lh) { for (const l of lines) { ctx.fillText
 function toRoman(n) { const map = [[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]]; let out = ""; for (const [v, s] of map) while (n >= v) { out += s; n -= v; } return out || "I"; }
 
 function backToTOC(updateUrl = true) {
-  closeCommentDrawer(); stopMusic(); if (unsubComments) { unsubComments(); unsubComments = null; } currentPost = null;
-  if (updateUrl) history.pushState({}, "", location.pathname);
-  document.getElementById("book-pane").classList.add("hidden"); document.getElementById("toc-list").classList.remove("hidden"); document.getElementById("toc-bar").classList.remove("hidden");
-  syncReaderMenu(); renderAuthorStrip(); renderTOC();
+  if (catFilter === "Antrean") catFilter = "Semua";
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.dataset.cat === catFilter));
+  setViewMode("toc", updateUrl ? { pushUrl: { state: {}, url: location.pathname } } : {});
+  renderAuthorStrip();
+  renderTOC();
 }
 document.getElementById("btn-back").onclick = () => backToTOC(true);
 
