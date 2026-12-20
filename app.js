@@ -1,14 +1,13 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
-  getFirestore, collection, addDoc, setDoc, onSnapshot, updateDoc, deleteDoc, doc,
+  getFirestore, collection, addDoc, setDoc, getDoc, onSnapshot, updateDoc, deleteDoc, doc,
   query, orderBy, serverTimestamp, increment
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const RESET_EMAIL = "chananepharaim05@gmail.com";
 const WA_NUMBER = "6285723060572";
 const CHAPTER_QUOTA = 4;
-const MAX_PDF_MB = 10;
 const CLOUDINARY_CLOUD = "";
 const CLOUDINARY_PRESET = "";
 
@@ -26,19 +25,19 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-let user = null, authReady = false, posts = [], flatList = [], comments = [];
-let catFilter = "Semua", searchTerm = "", editingId = null, uploadedMedia = { url: "", type: "" };
-let currentPost = null, replyTarget = null, unsubComments = null;
+let user = null, authReady = false, posts = [], flatList = [], comments = [], queue = [];
+let catFilter = "Semua", authorFilter = "", searchTerm = "", editingId = null, activeSubmissionId = null;
+let uploadedMedia = { url: "", type: "" };
+let currentPost = null, replyTarget = null, unsubComments = null, unsubQueue = null;
 let initialPosts = false, initialComments = false, openMenuId = null;
 let collapsedChapters = JSON.parse(localStorage.getItem("aa-collapsed") || "{}");
-let guidePdfMeta = { name: "", sizeKb: 0 };
 
 const toast = (msg) => {
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.add("hidden"), 2500);
+  toast._t = setTimeout(() => el.classList.add("hidden"), 2600);
 };
 
 const normIg = (val) => (val || "").trim().replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
@@ -50,20 +49,24 @@ const getTimeGreeting = (hour = new Date().getHours()) => {
   return "Selamat malam";
 };
 
-const buildWaMessage = ({ name = "", ig = "", cat = "Puisi", title = "", note = "", pdfName = "" } = {}) => {
-  const cleanNote = (note || "").trim();
-  const excerpt = cleanNote.length > 750 ? cleanNote.slice(0, 750) + "..." : cleanNote;
-  return [
-    "*PENGAJUAN KARYA — AKSARA-AING*",
-    `• Nama/Pena: ${name || "-"}`,
-    `• Instagram: ${ig ? `@${normIg(ig)}` : "-"}`,
-    `• Kategori: ${cat}`,
-    `• Judul: ${title || "-"}`,
-    `• Berkas PDF: ${pdfName || "Belum dipilih (lampirkan di chat WA)"}`,
-    "",
-    "*Catatan / Naskah Singkat:*",
-    excerpt || "-"
-  ].join("\n");
+const genTicketCode = () => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let part = "";
+  for (let i = 0; i < 4; i++) part += chars[Math.floor(Math.random() * chars.length)];
+  return `AA-${part}`;
+};
+
+const statusLabel = (st) => {
+  if (st === "approved") return "Disetujui & Terbit";
+  if (st === "revision") return "Perlu Revisi";
+  if (st === "rejected") return "Ditolak";
+  return "Sedang Ditinjau";
+};
+
+const getMyTickets = () => JSON.parse(localStorage.getItem("aa-my-tickets") || "[]");
+const saveMyTicket = (ticket) => {
+  const next = [ticket, ...getMyTickets().filter(t => t.code !== ticket.code)].slice(0, 10);
+  localStorage.setItem("aa-my-tickets", JSON.stringify(next));
 };
 
 const moods = ["auto", "morning", "noon", "dusk", "night"];
@@ -92,6 +95,7 @@ const setStandaloneView = (pageKey) => {
   history.pushState({ page: pageKey }, "", `?page=${pageKey}`);
   document.getElementById("toc-list").classList.add("hidden");
   document.getElementById("toc-bar").classList.add("hidden");
+  document.getElementById("author-strip").classList.add("hidden");
   document.getElementById("book-pane").classList.remove("hidden");
   document.getElementById("reader-actions").classList.add("hidden");
   document.getElementById("reader-menu-wrap").classList.add("hidden");
@@ -106,7 +110,7 @@ const showPreface = () => {
       <h2 class="book-title" style="text-align:center;">Aksara-Aing</h2>
       <blockquote>“Satu karya per terbitan, tersusun dalam bab berkuota.”</blockquote>
       <p class="book-body">
-        Setiap bab memuat maksimal ${CHAPTER_QUOTA} sub-bab. Naskah yang masuk ditinjau oleh redaksi sebelum dipublikasikan ke daftar isi.
+        Setiap bab memuat maksimal ${CHAPTER_QUOTA} sub-bab. Penulis dapat mengirim naskah langsung tanpa login; redaksi akan meninjau sebelum diterbitkan.
       </p>
     </div>
   `;
@@ -114,111 +118,132 @@ const showPreface = () => {
 document.getElementById("btn-preface").onclick = showPreface;
 
 const showGuidePage = () => {
-  guidePdfMeta = { name: "", sizeKb: 0 };
   setStandaloneView("panduan");
+  const myTickets = getMyTickets();
   document.getElementById("book-spread").innerHTML = `
     <div class="editorial-box">
-      <div class="eyebrow">Redaksi</div>
-      <h2 class="book-title">Panduan Penerbitan</h2>
-      <p class="sub" style="margin-top:0;">Unggah berkas PDF (maks. ${MAX_PDF_MB} MB) atau tulis catatan naskah di bawah. Word tidak didukung.</p>
+      <div class="eyebrow">Pengajuan Tanpa Login</div>
+      <h2 class="book-title">Kirim Naskah ke Redaksi</h2>
+      <p class="sub" style="margin-top:0;">Tulis karya langsung di bawah tanpa perlu membuat akun. Bab diatur otomatis oleh redaksi saat disetujui.</p>
 
       <div class="guide-steps">
         <div class="guide-card">
-          <strong>Identitas Penulis</strong>
-          <p>Cantumkan nama pena dan akun Instagram untuk kredit terbitan.</p>
+          <strong>1. Tulis Format</strong>
+          <p>Isi nama pena, kategori, judul, dan naskah dengan rapi.</p>
         </div>
         <div class="guide-card">
-          <strong>Kuota Bab</strong>
-          <p>Batas ${CHAPTER_QUOTA} sub-bab per bab.</p>
+          <strong>2. Masuk Antrean</strong>
+          <p>Kamu mendapat kode tiket untuk memantau status tinjauan.</p>
         </div>
         <div class="guide-card">
-          <strong>Format Berkas</strong>
-          <p>Hanya PDF. Setelah WA terbuka, lampirkan file PDF-nya di chat.</p>
+          <strong>3. Kurasi Redaksi</strong>
+          <p>Setelah disetujui, karya terbit otomatis ke bab berkuota.</p>
         </div>
       </div>
 
       <div class="form-grid">
-        <input id="g-name" type="text" placeholder="Nama Penulis / Pena">
-        <input id="g-ig" type="text" placeholder="Instagram (mis. @nama_pena)">
+        <input id="s-name" type="text" placeholder="Nama Penulis / Pena">
+        <input id="s-ig" type="text" placeholder="Instagram (mis. @nama_pena)">
       </div>
       <div class="form-grid">
-        <select id="g-cat">
+        <select id="s-cat">
           <option value="Puisi">Puisi</option>
           <option value="Cerpen">Cerpen</option>
           <option value="Catatan">Catatan</option>
           <option value="Diskusi">Diskusi</option>
         </select>
-        <input id="g-title" type="text" placeholder="Judul karya">
+        <input id="s-title" type="text" placeholder="Judul karya">
       </div>
-
-      <div class="doc-drop">
-        <input id="g-pdf-file" type="file" accept=".pdf,application/pdf" style="margin-bottom:0;">
-        <div id="g-pdf-status" class="doc-hint">Pilih berkas PDF (Word .doc/.docx ditolak).</div>
-      </div>
-
-      <textarea id="g-note" style="min-height:140px;" placeholder="Catatan singkat, sinopsis, atau naskah untuk redaksi..."></textarea>
+      <textarea id="s-body" style="min-height:200px;" placeholder="Tulis naskah lengkap di sini (bait puisi atau paragraf cerpen)..."></textarea>
 
       <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-        <button id="g-wa-btn" type="button" class="accent">Kirim ke WA Redaksi</button>
-        <button id="g-copy-btn" type="button">Salin Format</button>
-        <button id="g-dl-btn" type="button">Unduh Ringkasan (.txt)</button>
+        <button id="s-submit-btn" type="button" class="accent">Kirim Naskah (Menunggu Tinjauan)</button>
+        <a class="wa-link" href="https://wa.me/${WA_NUMBER}?text=${encodeURIComponent("Halo Redaksi Aksara-Aing, saya baru saja mengirim naskah lewat web.")}" target="_blank" rel="noopener">Kabari WA Redaksi</a>
+      </div>
+
+      <div id="s-result" class="ticket-card hidden"></div>
+
+      <div class="status-box">
+        <div class="eyebrow" style="margin-bottom:6px;">Cek Status Naskah</div>
+        <div class="track-row">
+          <input id="track-code" type="text" placeholder="Masukkan kode tiket (mis. AA-7K3M)">
+          <button id="track-btn" type="button" class="primary">Cek Status</button>
+        </div>
+        <div id="track-result"></div>
+        ${myTickets.length ? `
+          <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <span class="sub" style="margin:0;">Riwayat perangkat ini:</span>
+            ${myTickets.map(t => `<button type="button" class="author-chip pick-ticket" data-code="${esc(t.code)}">${esc(t.code)} • ${esc(t.title || "Naskah")}</button>`).join("")}
+          </div>
+        ` : ""}
       </div>
     </div>
   `;
 
-  const fields = ["g-name", "g-ig", "g-cat", "g-title", "g-note"].map(id => document.getElementById(id));
-  const pdfInput = document.getElementById("g-pdf-file");
-  const pdfStatus = document.getElementById("g-pdf-status");
-
-  pdfInput.onchange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const lower = file.name.toLowerCase();
-    const isPdf = lower.endsWith(".pdf") || file.type === "application/pdf";
-    if (!isPdf) {
-      pdfInput.value = "";
-      guidePdfMeta = { name: "", sizeKb: 0 };
-      pdfStatus.className = "doc-err";
-      pdfStatus.textContent = "Hanya PDF yang didukung. File Word (.doc/.docx) atau format lain ditolak.";
-      return;
-    }
-    const sizeKb = Math.round(file.size / 1024);
-    if (file.size > MAX_PDF_MB * 1024 * 1024) {
-      pdfInput.value = "";
-      guidePdfMeta = { name: "", sizeKb: 0 };
-      pdfStatus.className = "doc-err";
-      pdfStatus.textContent = `Ukuran PDF melebihi batas ${MAX_PDF_MB} MB.`;
-      return;
-    }
-    guidePdfMeta = { name: file.name, sizeKb };
-    pdfStatus.className = "doc-ok";
-    pdfStatus.textContent = `PDF siap: ${file.name} (${sizeKb} KB) — lampirkan file ini setelah chat WA terbuka.`;
+  const renderTicketCard = (targetEl, data) => {
+    const cls = data.status === "approved" ? "approved" : data.status === "rejected" ? "rejected" : "";
+    targetEl.classList.remove("hidden");
+    targetEl.innerHTML = `
+      <div style="display:flex; justify-content:space-between; gap:8px; align-items:center; flex-wrap:wrap;">
+        <strong>Kode: ${esc(data.code)}</strong>
+        <span class="status-badge ${cls}">${esc(statusLabel(data.status))}</span>
+      </div>
+      <div class="sub" style="margin-top:6px;">${esc(data.title || "Tanpa Judul")} • ${esc(data.author || "Anonim")} • ${esc(data.category || "")}</div>
+      ${data.reviewNote ? `<p style="margin:8px 0 0; font-size:0.84rem;"><strong>Catatan Redaksi:</strong> ${esc(data.reviewNote)}</p>` : ""}
+    `;
   };
 
-  const getMsg = () => buildWaMessage({
-    name: fields[0].value.trim(),
-    ig: fields[1].value.trim(),
-    cat: fields[2].value,
-    title: fields[3].value.trim(),
-    note: fields[4].value.trim(),
-    pdfName: guidePdfMeta.name ? `${guidePdfMeta.name} (${guidePdfMeta.sizeKb} KB)` : ""
+  document.getElementById("s-submit-btn").onclick = async () => {
+    const author = (document.getElementById("s-name").value || "Anonim").trim();
+    const instagram = normIg(document.getElementById("s-ig").value);
+    const category = document.getElementById("s-cat").value;
+    const title = document.getElementById("s-title").value.trim();
+    const content = document.getElementById("s-body").value.trim();
+    if (!content) return toast("Isi naskah belum diisi.");
+
+    const code = genTicketCode();
+    const payload = {
+      code, author, instagram, category, title, content,
+      status: "pending", reviewNote: "", createdAt: serverTimestamp()
+    };
+    try {
+      await setDoc(doc(db, "submissions", code), payload);
+      saveMyTicket({ code, title: title || "Tanpa Judul" });
+      renderTicketCard(document.getElementById("s-result"), { ...payload, status: "pending" });
+      document.getElementById("s-title").value = "";
+      document.getElementById("s-body").value = "";
+      toast(`Naskah terkirim. Kode: ${code}`);
+    } catch (e) {
+      toast(`Gagal mengirim: ${e.message}`);
+    }
+  };
+
+  const lookupTicket = async (rawCode) => {
+    const code = (rawCode || "").trim().toUpperCase();
+    const out = document.getElementById("track-result");
+    if (!code) return toast("Masukkan kode tiket.");
+    try {
+      const snap = await getDoc(doc(db, "submissions", code));
+      if (!snap.exists()) {
+        out.innerHTML = `<div class="ticket-card"><span class="sub">Kode tiket tidak ditemukan.</span></div>`;
+        return;
+      }
+      const wrap = document.createElement("div");
+      renderTicketCard(wrap, snap.data());
+      out.innerHTML = "";
+      out.appendChild(wrap);
+    } catch (e) {
+      out.innerHTML = `<div class="ticket-card"><span class="sub">Gagal mengecek: ${esc(e.message)}</span></div>`;
+    }
+  };
+
+  document.getElementById("track-btn").onclick = () => lookupTicket(document.getElementById("track-code").value);
+  document.querySelectorAll(".pick-ticket").forEach(btn => {
+    btn.onclick = () => {
+      document.getElementById("track-code").value = btn.dataset.code;
+      lookupTicket(btn.dataset.code);
+    };
   });
-
-  document.getElementById("g-wa-btn").onclick = () => {
-    const url = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(getMsg())}`;
-    const win = window.open(url, "_blank", "noopener,noreferrer");
-    if (!win) location.href = url;
-    if (guidePdfMeta.name) toast(`Lampirkan "${guidePdfMeta.name}" di chat WA.`);
-  };
-  document.getElementById("g-copy-btn").onclick = () => {
-    navigator.clipboard?.writeText(getMsg());
-    toast("Format disalin.");
-  };
-  document.getElementById("g-dl-btn").onclick = () => {
-    const blob = new Blob([getMsg()], { type: "text/plain;charset=utf-8" });
-    dlBlob(blob, "ringkasan-aksara-aing.txt");
-    toast("Ringkasan diunduh.");
-  };
 };
 document.getElementById("btn-guide").onclick = showGuidePage;
 
@@ -314,6 +339,82 @@ const triggerReset = async (outEl) => {
 document.getElementById("btn-reset-pw").onclick = () => triggerReset(document.getElementById("auth-msg"));
 document.getElementById("btn-reset-pw-admin").onclick = () => triggerReset(document.getElementById("admin-msg"));
 
+function subscribeQueue() {
+  if (unsubQueue) { unsubQueue(); unsubQueue = null; }
+  if (!user) return;
+  unsubQueue = onSnapshot(query(collection(db, "submissions"), orderBy("createdAt", "desc")), (snap) => {
+    queue = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderQueue();
+  }, () => {
+    document.getElementById("queue-list").innerHTML = `<span class="sub">Tidak dapat memuat antrean (cek Firestore Rules).</span>`;
+  });
+}
+
+function renderQueue() {
+  const pending = queue.filter(q => q.status === "pending" || q.status === "revision");
+  document.getElementById("queue-count").textContent = String(pending.length);
+  const box = document.getElementById("queue-list");
+  if (!pending.length) {
+    box.innerHTML = `<span class="sub">Tidak ada naskah menunggu tinjauan.</span>`;
+    return;
+  }
+  box.innerHTML = pending.map(item => `
+    <div class="queue-item">
+      <div>
+        <strong>${esc(item.title || "Tanpa Judul")}</strong>
+        <span class="status-badge" style="margin-left:6px;">${esc(item.code || item.id)}</span>
+        <div class="sub" style="margin:2px 0 0;">${esc(item.author || "Anonim")} • ${esc(item.category || "")} • ${esc(statusLabel(item.status))}</div>
+      </div>
+      <div class="queue-actions">
+        <button type="button" class="primary q-load" data-id="${esc(item.id)}">Muat ke Editor</button>
+        <button type="button" class="q-revise" data-id="${esc(item.id)}">Revisi</button>
+        <button type="button" class="q-reject" data-id="${esc(item.id)}" style="color:#b91c1c;">Tolak</button>
+      </div>
+    </div>
+  `).join("");
+
+  box.querySelectorAll(".q-load").forEach(btn => {
+    btn.onclick = () => {
+      const item = queue.find(q => q.id === btn.dataset.id);
+      if (!item) return;
+      activeSubmissionId = item.id;
+      editingId = null;
+      document.getElementById("editor-heading").textContent = `Tinjau Naskah (${item.code || item.id})`;
+      document.getElementById("btn-cancel-edit").classList.remove("hidden");
+      document.getElementById("post-author").value = item.author || "";
+      document.getElementById("post-ig").value = item.instagram || "";
+      chapterModeEl.value = "auto"; chapterInputEl.classList.add("hidden");
+      document.getElementById("post-cat").value = item.category || "Puisi";
+      document.getElementById("post-status").value = "published";
+      document.getElementById("post-title").value = item.title || "";
+      document.getElementById("post-body").value = item.content || "";
+      editorPanel.scrollIntoView({ behavior: "smooth" });
+      toast("Naskah dimuat ke editor.");
+    };
+  });
+
+  box.querySelectorAll(".q-revise").forEach(btn => {
+    btn.onclick = async () => {
+      const note = prompt("Catatan revisi untuk penulis:") || "Perlu penyesuaian format/isi.";
+      try {
+        await updateDoc(doc(db, "submissions", btn.dataset.id), { status: "revision", reviewNote: note });
+        toast("Status diubah ke Perlu Revisi.");
+      } catch (e) { toast(e.message); }
+    };
+  });
+
+  box.querySelectorAll(".q-reject").forEach(btn => {
+    btn.onclick = async () => {
+      if (!confirm("Tolak naskah ini?")) return;
+      const note = prompt("Alasan penolakan (opsional):") || "Belum sesuai kurasi terbitan saat ini.";
+      try {
+        await updateDoc(doc(db, "submissions", btn.dataset.id), { status: "rejected", reviewNote: note });
+        toast("Naskah ditolak.");
+      } catch (e) { toast(e.message); }
+    };
+  });
+}
+
 onAuthStateChanged(auth, (u) => {
   user = u;
   authReady = true;
@@ -321,6 +422,8 @@ onAuthStateChanged(auth, (u) => {
   document.getElementById("btn-logout").classList.toggle("hidden", !u);
   document.getElementById("tab-review").classList.toggle("hidden", !u);
   if (!u && catFilter === "Tinjauan") catFilter = "Semua";
+  subscribeQueue();
+  renderAuthorStrip();
   renderTOC();
   syncReaderMenu();
   if (initialPosts) syncFromUrl();
@@ -385,16 +488,18 @@ document.getElementById("btn-publish").onclick = async () => {
   try {
     if (editingId) await updateDoc(doc(db, "posts", editingId), payload);
     else await addDoc(collection(db, "posts"), { ...payload, views: 0, shares: 0, createdAt: serverTimestamp() });
-  } catch (e) {
-    return toast(`Gagal simpan: ${e.message}`);
-  }
+    if (activeSubmissionId && status === "published") {
+      await updateDoc(doc(db, "submissions", activeSubmissionId), { status: "approved", reviewNote: `Diterbitkan di ${chapter}.` });
+    }
+  } catch (e) { return toast(`Gagal simpan: ${e.message}`); }
 
-  editingId = null; uploadedMedia = { url: "", type: "" };
+  editingId = null; activeSubmissionId = null; uploadedMedia = { url: "", type: "" };
   ["post-author", "post-ig", "post-chapter", "post-title", "post-body", "file-picker"].forEach(id => document.getElementById(id).value = "");
   chapterModeEl.value = "auto"; chapterInputEl.classList.add("hidden");
   document.getElementById("post-status").value = "published";
   document.getElementById("post-pinned").checked = false;
   document.getElementById("upload-preview").innerHTML = "";
+  document.getElementById("btn-cancel-edit").classList.add("hidden");
   document.getElementById("editor-heading").textContent = "Kurasi & Terbitkan Karya";
   toast(status === "review" ? "Disimpan ke Tinjauan." : `Terbit di ${chapter}.`);
 };
@@ -404,6 +509,33 @@ document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   t.classList.add("active"); catFilter = t.dataset.cat; renderTOC();
 });
 document.getElementById("search-input").oninput = (e) => { searchTerm = e.target.value.toLowerCase().trim(); renderTOC(); };
+
+function renderAuthorStrip() {
+  const strip = document.getElementById("author-strip");
+  if (currentPost) return;
+  const pool = posts.filter(p => user || (p.status || "published") === "published");
+  const counts = new Map();
+  for (const p of pool) {
+    const name = (p.author || "Anonim").trim();
+    counts.set(name, (counts.get(name) || 0) + 1);
+  }
+  const names = [...counts.keys()];
+  if (!names.length) { strip.classList.add("hidden"); return; }
+
+  strip.classList.remove("hidden");
+  strip.innerHTML = `
+    <span class="eyebrow" style="margin-right:4px;">Penulis:</span>
+    <button class="author-chip ${!authorFilter ? "active" : ""}" data-author="">Semua</button>
+    ${names.map(n => `
+      <button class="author-chip ${authorFilter === n ? "active" : ""}" data-author="${esc(n)}">
+        Karya: ${esc(n)} (${counts.get(n)})
+      </button>
+    `).join("")}
+  `;
+  strip.querySelectorAll(".author-chip").forEach(btn => {
+    btn.onclick = () => { authorFilter = btn.dataset.author; renderAuthorStrip(); renderTOC(); };
+  });
+}
 
 const getBM = () => JSON.parse(localStorage.getItem("aa-bm") || "[]");
 const lastId = localStorage.getItem("aa-last-post");
@@ -423,6 +555,7 @@ onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) 
   const dl = document.getElementById("chapter-suggestions");
   const uniqueCh = [...new Set(posts.map(p => p.chapter).filter(Boolean))];
   dl.innerHTML = uniqueCh.map(c => `<option value="${esc(c)}">`).join("");
+  renderAuthorStrip();
   renderTOC();
   if (!initialPosts) {
     initialPosts = true;
@@ -439,10 +572,7 @@ function syncFromUrl() {
   if (!qId) return;
   const found = posts.find(p => p.id === qId && (user || (p.status || "published") === "published"));
   if (found) openBook(found);
-  else {
-    toast("Karya tidak tersedia atau butuh akses redaksi.");
-    backToTOC(true);
-  }
+  else { toast("Karya tidak tersedia atau butuh akses redaksi."); backToTOC(true); }
 }
 window.addEventListener("popstate", () => {
   if (!posts.length) return;
@@ -472,6 +602,7 @@ function renderTOC() {
     const st = p.status || "published";
     if (catFilter === "Tinjauan") return !!user && st === "review";
     if (!user && st !== "published") return false;
+    if (authorFilter && (p.author || "Anonim").trim() !== authorFilter) return false;
     const okCat = catFilter === "Semua" ? true : catFilter === "Penanda" ? bm.includes(p.id) : p.category === catFilter;
     const okSearch = !searchTerm
       || (p.title || "").toLowerCase().includes(searchTerm)
@@ -584,7 +715,7 @@ function renderTOC() {
 
 function startEdit(p) {
   if (!p) return;
-  editingId = p.id; uploadedMedia = { url: p.mediaUrl || "", type: p.mediaType || "" };
+  editingId = p.id; activeSubmissionId = null; uploadedMedia = { url: p.mediaUrl || "", type: p.mediaType || "" };
   document.getElementById("editor-heading").textContent = "Edit Karya";
   document.getElementById("btn-cancel-edit").classList.remove("hidden");
   document.getElementById("post-author").value = p.author || "";
@@ -600,7 +731,8 @@ function startEdit(p) {
   editorPanel.scrollIntoView({ behavior: "smooth" });
 }
 document.getElementById("btn-cancel-edit").onclick = () => {
-  editingId = null; document.getElementById("btn-cancel-edit").classList.add("hidden");
+  editingId = null; activeSubmissionId = null;
+  document.getElementById("btn-cancel-edit").classList.add("hidden");
   document.getElementById("editor-heading").textContent = "Kurasi & Terbitkan Karya";
 };
 
@@ -678,6 +810,7 @@ async function openBook(post) {
 
   document.getElementById("toc-list").classList.add("hidden");
   document.getElementById("toc-bar").classList.add("hidden");
+  document.getElementById("author-strip").classList.add("hidden");
   document.getElementById("book-pane").classList.remove("hidden");
   document.getElementById("reader-actions").classList.remove("hidden");
   syncReaderMenu();
@@ -706,6 +839,7 @@ async function openBook(post) {
   const prev = idx > 0 ? flatList[idx - 1] : null;
   const next = idx >= 0 && idx < flatList.length - 1 ? flatList[idx + 1] : null;
 
+  const authorName = (post.author || "Anonim").trim();
   const ig = normIg(post.instagram);
   const mediaHtml = post.mediaUrl
     ? `<div class="media-frame">${post.mediaType === "video"
@@ -713,30 +847,28 @@ async function openBook(post) {
       : `<img src="${esc(post.mediaUrl)}" crossorigin="anonymous" alt="">`}</div>`
     : "";
 
-  const noteKey = "aa-note-" + post.id;
-  const savedNote = localStorage.getItem(noteKey) || "";
-
   document.getElementById("book-spread").innerHTML = `
     <div class="eyebrow">${esc(post.chapter || "Bab")} • ${esc(post.category || "Tulisan")}</div>
     <h1 class="book-title">${esc(post.title || "Tanpa Judul")}</h1>
     <div class="byline">
-      <span>Oleh <strong>${esc(post.author || "Anonim")}</strong></span>
+      <span>Oleh <button type="button" class="author-link-btn" id="open-author-works">${esc(authorName)}</button></span>
       ${ig ? `<a class="ig-link" href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">@${esc(ig)}</a>` : ""}
       <span>• ${timeAgo(post.createdAt)} • 👁 ${post.views || 0} • ↗ <span id="s-count">${post.shares || 0}</span></span>
     </div>
     ${mediaHtml}
     <div class="book-body">${esc(post.content)}</div>
-    <div class="margin-note">
-      <div class="eyebrow" style="margin-bottom:6px;">Catatan Pinggir</div>
-      <textarea id="margin-input" style="min-height:66px; margin-bottom:0;" placeholder="Tulis catatan...">${esc(savedNote)}</textarea>
-    </div>
     <div class="pager">
       <button id="prev-chap" ${prev ? "" : "disabled"}>← Sebelumnya</button>
       <button id="next-chap" ${next ? "" : "disabled"}>Berikutnya →</button>
     </div>
   `;
 
-  document.getElementById("margin-input").oninput = (e) => localStorage.setItem(noteKey, e.target.value);
+  document.getElementById("open-author-works").onclick = () => {
+    authorFilter = authorName;
+    backToTOC(true);
+    renderAuthorStrip();
+    renderTOC();
+  };
   if (prev) document.getElementById("prev-chap").onclick = () => openBook(prev);
   if (next) document.getElementById("next-chap").onclick = () => openBook(next);
   document.getElementById("btn-share").onclick = () => openShare(post);
@@ -899,6 +1031,7 @@ function backToTOC(updateUrl = true) {
   document.getElementById("toc-list").classList.remove("hidden");
   document.getElementById("toc-bar").classList.remove("hidden");
   syncReaderMenu();
+  renderAuthorStrip();
   renderTOC();
 }
 document.getElementById("btn-back").onclick = () => backToTOC(true);
