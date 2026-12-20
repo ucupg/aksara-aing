@@ -34,10 +34,11 @@ const db = getFirestore(app);
 let user = null, authReady = false, posts = [], flatList = [], comments = [], queue = [], discussions = [];
 let catFilter = "Semua", authorFilter = "", searchTerm = "", editingId = null, activeSubmissionId = null;
 let currentPost = null, replyTarget = null, unsubComments = null, unsubQueue = null, unsubDisc = null;
+let unsubReplies = new Map(), repliesByDisc = new Map();
 let initialPosts = false, initialQueue = false, openMenu = null;
 let viewMode = "cover"; // "cover" | "toc" | "reader" | "author" | "submit" | "discussion" | "queue"
 let editorCollapsed = false;
-let siteTheme = localStorage.getItem("aa-theme") || "light"; // "light" | "night"
+let siteTheme = localStorage.getItem("aa-theme") || "light";
 let collapsedChapters = JSON.parse(localStorage.getItem("aa-collapsed") || "{}");
 let draftPaper = { style: "default", image: "" };
 
@@ -73,7 +74,7 @@ const saveMyTicket = (t) => {
   const key = `aa-tickets-${DEVICE_ID}`;
   const list = [t, ...getMyTickets().filter(x => x.code !== t.code)].slice(0, 20);
   localStorage.setItem(key, JSON.stringify(list));
-  syncTicketStrip();
+  syncTicketStrip(); checkAccTickets();
 };
 function syncTicketStrip() {
   const strip = document.getElementById("ticket-strip");
@@ -84,10 +85,43 @@ function syncTicketStrip() {
 }
 syncTicketStrip();
 
-// Tema situs (perbaikan selector "night")
-function applySiteTheme() {
-  document.documentElement.setAttribute("data-theme", siteTheme);
+// Notifikasi HANYA untuk ACC naskah (bukan berkala tiap menit)
+let accNotices = [];
+async function checkAccTickets() {
+  const tickets = getMyTickets();
+  if (!tickets.length) { accNotices = []; renderAccNotices(); return; }
+  const found = [];
+  for (const t of tickets.slice(0, 8)) {
+    try {
+      const snap = await getDoc(doc(db, "submissions", t.code));
+      if (snap.exists() && snap.data().status === "approved") {
+        found.push({ code: t.code, title: snap.data().title || "Naskah kamu", note: snap.data().reviewNote || "Sudah di-ACC." });
+      }
+    } catch {}
+  }
+  accNotices = found;
+  renderAccNotices();
 }
+function renderAccNotices() {
+  const dot = document.getElementById("notif-dot");
+  const list = document.getElementById("notif-list");
+  if (user) {
+    const pending = queue.filter(q => q.status === "pending").length + discussions.filter(d => d.status === "pending").length;
+    dot.classList.toggle("hidden", pending === 0);
+    list.innerHTML = pending ? `<div class="notif-item unread"><strong>${pending}</strong> item menunggu tinjauan redaksi.</div>` : `<div class="muted-note">Tidak ada antrean baru.</div>`;
+    return;
+  }
+  dot.classList.toggle("hidden", accNotices.length === 0);
+  list.innerHTML = accNotices.length
+    ? accNotices.map(n => `<div class="notif-item unread"><strong>${esc(n.code)} ACC</strong> — ${esc(n.title)}<div class="muted-note">${esc(n.note)}</div></div>`).join("")
+    : `<div class="muted-note">Belum ada naskah yang di-ACC.</div>`;
+}
+checkAccTickets();
+document.getElementById("btn-notif").onclick = (e) => { e.stopPropagation(); checkAccTickets(); document.getElementById("notif-panel").classList.toggle("hidden"); };
+document.getElementById("btn-clear-notif").onclick = () => document.getElementById("notif-panel").classList.add("hidden");
+
+// Tema situs
+function applySiteTheme() { document.documentElement.setAttribute("data-theme", siteTheme); }
 applySiteTheme();
 document.getElementById("btn-mood").onclick = () => {
   siteTheme = siteTheme === "night" ? "light" : "night";
@@ -96,7 +130,7 @@ document.getElementById("btn-mood").onclick = () => {
   toast(siteTheme === "night" ? "Tema: Malam" : "Tema: Terang");
 };
 
-// Kertas naskah per karya (terisolasi)
+// Kertas naskah per karya
 function applySheetPaper(el, paperStyle = "default", paperImage = "") {
   const valid = PAPER_CHOICES.some(p => p.id === paperStyle) ? paperStyle : "default";
   el.setAttribute("data-sheet-paper", valid);
@@ -117,8 +151,7 @@ async function compressGalleryImage(file) {
         for (let attempt = 0; attempt < 4; attempt++) {
           const s = Math.min(1, maxW / img.width);
           const c = document.createElement("canvas");
-          c.width = Math.max(1, Math.round(img.width * s));
-          c.height = Math.max(1, Math.round(img.height * s));
+          c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
           c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
           dataUrl = c.toDataURL("image/jpeg", quality);
           if (dataUrl.length <= MAX_PAPER_DATA_URL_LEN) break;
@@ -146,8 +179,7 @@ function mountPaperPicker(container, stateObj, onChange) {
   });
   container.querySelector(".paper-file-input").onchange = async (e) => {
     const f = e.target.files?.[0]; if (!f) return;
-    const statusEl = container.querySelector(".paper-status");
-    statusEl.textContent = "Mengompres...";
+    const statusEl = container.querySelector(".paper-status"); statusEl.textContent = "Mengompres...";
     try { stateObj.image = await compressGalleryImage(f); mountPaperPicker(container, stateObj, onChange); if (onChange) onChange(stateObj); toast("Foto kertas siap."); }
     catch (err) { statusEl.textContent = err.message; }
   };
@@ -164,17 +196,23 @@ function setViewMode(mode, push = null) {
   if (push) history.pushState(push.state, "", push.url);
 
   document.getElementById("cover-pane").classList.toggle("hidden", mode !== "cover");
-  document.getElementById("home-chrome").classList.toggle("hidden", mode !== "toc");
-  document.getElementById("toc-list").classList.toggle("hidden", mode !== "toc");
+  document.getElementById("open-toc-pane").classList.toggle("hidden", mode !== "toc");
   document.getElementById("admin-queue-pane").classList.toggle("hidden", mode !== "queue");
   document.getElementById("discussion-pane").classList.toggle("hidden", mode !== "discussion");
   document.getElementById("reader-pane").classList.toggle("hidden", !["reader", "author", "submit"].includes(mode));
 
+  const activeBookEl = {
+    toc: document.getElementById("open-toc-pane"),
+    reader: document.getElementById("reader-pane"),
+    author: document.getElementById("reader-pane"),
+    submit: document.getElementById("reader-pane"),
+    discussion: document.getElementById("discussion-pane"),
+    queue: document.getElementById("admin-queue-pane")
+  }[mode];
+  if (activeBookEl) { activeBookEl.classList.remove("page-flip"); void activeBookEl.offsetWidth; activeBookEl.classList.add("page-flip"); }
+
   const spread = document.getElementById("book-spread");
   if (mode !== "reader") applySheetPaper(spread, "default", "");
-  if (mode === "reader" || mode === "toc") {
-    spread.classList.remove("page-turn"); void spread.offsetWidth; spread.classList.add("page-turn");
-  }
 
   const isReader = mode === "reader";
   document.getElementById("reader-actions").classList.toggle("hidden", !isReader);
@@ -184,6 +222,16 @@ function setViewMode(mode, push = null) {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
+function openBookFromCover() {
+  const cover = document.getElementById("book-cover-trigger");
+  cover.classList.add("opening");
+  setTimeout(() => {
+    cover.classList.remove("opening");
+    renderTOC();
+    setViewMode("toc", { state: { view: "toc" }, url: "?view=toc" });
+  }, 360);
+}
+
 function syncHeaderContext() {
   const primary = document.getElementById("btn-header-primary");
   const toggleEd = document.getElementById("btn-toggle-editor");
@@ -191,24 +239,21 @@ function syncHeaderContext() {
 
   if (user) {
     const pending = queue.filter(q => q.status === "pending" || q.status === "revision").length + discussions.filter(d => d.status === "pending").length;
-    primary.textContent = `Tinjauan (${pending})`;
-    primary.className = "solid";
+    primary.textContent = `Tinjauan (${pending})`; primary.className = "solid";
     toggleEd.classList.remove("hidden");
     toggleEd.textContent = editorCollapsed ? "Buka Editor" : "Sembunyikan Editor";
     editorPanel.classList.toggle("hidden", editorCollapsed);
-    document.getElementById("notif-heading").textContent = "Naskah Masuk";
+    document.getElementById("notif-heading").textContent = "Antrean Redaksi";
   } else {
-    primary.textContent = "Kirim Naskah";
-    primary.className = "";
-    toggleEd.classList.add("hidden");
-    editorPanel.classList.add("hidden");
-    document.getElementById("notif-heading").textContent = "Karya Terbit";
+    primary.textContent = "Kirim Naskah"; primary.className = "";
+    toggleEd.classList.add("hidden"); editorPanel.classList.add("hidden");
+    document.getElementById("notif-heading").textContent = "Status ACC";
   }
 }
 
 document.getElementById("btn-cover-home").onclick = () => setViewMode("cover", { state: {}, url: location.pathname });
-document.getElementById("btn-open-book").onclick = (e) => { e.stopPropagation(); renderTOC(); setViewMode("toc", { state: { view: "toc" }, url: "?view=toc" }); };
-document.getElementById("book-cover-trigger").onclick = () => { renderTOC(); setViewMode("toc", { state: { view: "toc" }, url: "?view=toc" }); };
+document.getElementById("btn-open-book").onclick = (e) => { e.stopPropagation(); openBookFromCover(); };
+document.getElementById("book-cover-trigger").onclick = () => openBookFromCover();
 document.getElementById("btn-discussion-page").onclick = () => openDiscussionPage();
 document.getElementById("btn-cover-discuss").onclick = (e) => { e.stopPropagation(); openDiscussionPage(); };
 document.getElementById("btn-disc-back").onclick = () => setViewMode("cover", { state: {}, url: location.pathname });
@@ -227,7 +272,7 @@ document.getElementById("btn-preface").onclick = () => {
     <div class="preface-sheet">
       <div class="kicker">Prakata</div>
       <p class="preface-quote">“Tulisan yang sungguh-sungguh tidak butuh keramaian; ia hanya butuh halaman yang jujur untuk disinggahi.”</p>
-      <p class="preface-body">Aksara-Aing disusun seperti buku: sampul, daftar isi berjilid, halaman baca, dan ruang diskusi terbuka. Setiap naskah serta pertanyaan diskusi melewati pembacaan redaksi agar ruang ini tetap terjaga.</p>
+      <p class="preface-body">Aksara-Aing dibuka seperti buku utuh: sampul keras, daftar isi berjilid, lembaran baca dengan kertas pilihan, dan ruang diskusi terbuka untuk rasa ingin tahu.</p>
     </div>
   `;
 };
@@ -237,7 +282,7 @@ function showSubmitPage() {
   setViewMode("submit", { state: { page: "kirim" }, url: "?page=kirim" });
   const spread = document.getElementById("book-spread");
   spread.innerHTML = `
-    <div class="preface-sheet" style="max-width:700px;">
+    <div class="preface-sheet">
       <div class="kicker">Pengajuan naskah</div>
       <h2 class="reader-title">Kirim Naskah</h2>
       <div class="form-row">
@@ -285,7 +330,7 @@ function showSubmitPage() {
       saveMyTicket({ code });
       const rec = document.getElementById("s-receipt");
       rec.classList.remove("hidden");
-      rec.innerHTML = `<span class="pill">Menunggu</span><strong>${esc(code)}</strong><button type="button" class="solid" id="btn-copy-ticket">Salin Tiket</button>`;
+      rec.innerHTML = `<span class="pill">Menunggu ACC</span><strong>${esc(code)}</strong><button type="button" class="solid" id="btn-copy-ticket">Salin Tiket</button>`;
       document.getElementById("btn-copy-ticket").onclick = () => copyText(code, `Tiket ${code} disalin.`);
       document.getElementById("s-title").value = ""; document.getElementById("s-body").value = "";
       toast("Naskah terkirim.");
@@ -304,37 +349,82 @@ document.getElementById("mini-ticket-btn").onclick = async () => {
     if (!snap.exists()) { out.textContent = "Tidak ditemukan"; return; }
     const d = snap.data();
     out.textContent = `${d.code}: ${statusLabel(d.status)}${d.reviewNote ? ` — ${d.reviewNote}` : ""}`;
+    if (d.status === "approved") checkAccTickets();
   } catch { out.textContent = "Gagal memeriksa"; }
 };
 
-// Ruang Diskusi (terbuka untuk umum, moderasi admin)
+// Ruang Diskusi (tanpa orderBy agar tidak tertahan indeks, diurutkan di klien, bisa dibalas siapa saja)
 function subscribeDiscussions() {
   if (unsubDisc) { unsubDisc(); unsubDisc = null; }
-  unsubDisc = onSnapshot(query(collection(db, "discussions"), orderBy("createdAt", "desc")), (snap) => {
-    discussions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  unsubDisc = onSnapshot(collection(db, "discussions"), (snap) => {
+    discussions = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    syncReplyListeners();
     renderApprovedDiscussions();
     if (user) renderDiscussionQueue();
     syncHeaderContext();
+    renderAccNotices();
   });
 }
 subscribeDiscussions();
+
+function syncReplyListeners() {
+  const approvedIds = new Set(discussions.filter(d => d.status === "approved").map(d => d.id));
+  for (const [id, unsub] of unsubReplies.entries()) {
+    if (!approvedIds.has(id)) { unsub(); unsubReplies.delete(id); repliesByDisc.delete(id); }
+  }
+  for (const id of approvedIds) {
+    if (unsubReplies.has(id)) continue;
+    const unsub = onSnapshot(query(collection(db, "discussions", id, "replies"), orderBy("createdAt", "asc")), (snap) => {
+      repliesByDisc.set(id, snap.docs.map(r => ({ id: r.id, ...r.data() })));
+      renderApprovedDiscussions();
+    });
+    unsubReplies.set(id, unsub);
+  }
+}
 
 function openDiscussionPage() {
   setViewMode("discussion", { state: { page: "diskusi" }, url: "?page=diskusi" });
   renderApprovedDiscussions();
 }
+
 function renderApprovedDiscussions() {
   const box = document.getElementById("discussion-approved-list");
+  if (!box) return;
   const approved = discussions.filter(d => d.status === "approved");
-  box.innerHTML = approved.length ? approved.map(d => `
-    <div class="disc-card">
-      <div>
-        <div class="kicker">${esc(d.topic || "Diskusi")} • ${esc(d.asker || "Anonim")}</div>
-        <div class="prose" style="font-size:1.25rem; line-height:1.65; margin-top:4px;">${esc(d.question)}</div>
+  if (!approved.length) { box.innerHTML = `<div class="muted-note">Belum ada pertanyaan yang disetujui di ruang diskusi.</div>`; return; }
+  box.innerHTML = approved.map(d => {
+    const replies = repliesByDisc.get(d.id) || [];
+    return `
+      <div class="disc-card" data-id="${d.id}">
+        <div class="kicker">${esc(d.topic || "Rasa Ingin Tahu")} • ${esc(d.asker || "Anonim")}</div>
+        <div class="prose" style="font-size:1.3rem; line-height:1.65; margin-top:6px;">${esc(d.question)}</div>
+        <div class="disc-replies">
+          ${replies.map(r => `<div class="disc-reply-item"><strong>${esc(r.name)}</strong>: ${esc(r.text)}</div>`).join("")}
+        </div>
+        <div class="form-row" style="margin-top:12px;">
+          <input type="text" class="reply-name" placeholder="Nama kamu">
+          <input type="text" class="reply-text" placeholder="Balas pertanyaan ini...">
+        </div>
+        <button type="button" class="link-btn reply-send">Balas</button>
       </div>
-    </div>
-  `).join("") : `<div class="muted-note">Belum ada topik diskusi yang disetujui.</div>`;
+    `;
+  }).join("");
+
+  box.querySelectorAll(".disc-card").forEach(card => {
+    const id = card.dataset.id;
+    card.querySelector(".reply-send").onclick = async () => {
+      const name = (card.querySelector(".reply-name").value || "Anonim").trim();
+      const text = card.querySelector(".reply-text").value.trim();
+      if (!text) return toast("Tulis balasan dulu.");
+      await addDoc(collection(db, "discussions", id, "replies"), { name, text, createdAt: serverTimestamp() });
+      card.querySelector(".reply-text").value = "";
+      toast("Balasan terkirim.");
+    };
+  });
 }
+
 function renderDiscussionQueue() {
   const box = document.getElementById("discussion-queue-list");
   const pending = discussions.filter(d => d.status === "pending");
@@ -342,65 +432,34 @@ function renderDiscussionQueue() {
   box.innerHTML = pending.map(d => `
     <div class="queue-item">
       <div>
-        <strong>${esc(d.topic || "Diskusi")}</strong> <span class="muted-note">oleh ${esc(d.asker || "Anonim")}</span>
+        <strong>${esc(d.topic || "Rasa Ingin Tahu")}</strong> <span class="muted-note">oleh ${esc(d.asker || "Anonim")}</span>
         <div style="margin-top:4px;">${esc(d.question)}</div>
       </div>
       <div class="inline-actions">
-        <button type="button" class="solid dq-acc" data-id="${d.id}">Setujui</button>
+        <button type="button" class="solid dq-acc" data-id="${d.id}">ACC</button>
         <button type="button" class="link-btn dq-del" data-id="${d.id}" style="color:#b91c1c;">Hapus</button>
       </div>
     </div>
   `).join("");
-  box.querySelectorAll(".dq-acc").forEach(b => b.onclick = () => updateDoc(doc(db, "discussions", b.dataset.id), { status: "approved" }));
-  box.querySelectorAll(".dq-del").forEach(b => b.onclick = () => deleteDoc(doc(db, "discussions", b.dataset.id)));
+  box.querySelectorAll(".dq-acc").forEach(b => b.onclick = async () => { await updateDoc(doc(db, "discussions", b.dataset.id), { status: "approved" }); toast("Pertanyaan di-ACC."); });
+  box.querySelectorAll(".dq-del").forEach(b => b.onclick = async () => { await deleteDoc(doc(db, "discussions", b.dataset.id)); toast("Pertanyaan dihapus."); });
 }
 
 document.getElementById("disc-submit").onclick = async () => {
   const btn = document.getElementById("disc-submit");
   if (btn.disabled) return;
   const asker = (document.getElementById("disc-name").value || "Anonim").trim();
-  const topic = (document.getElementById("disc-topic").value || "Umum").trim();
+  const topic = (document.getElementById("disc-topic").value || "Rasa Ingin Tahu").trim();
   const question = document.getElementById("disc-question").value.trim();
   if (question.length < 8) return toast("Pertanyaan minimal 8 karakter.");
   btn.disabled = true; btn.textContent = "Mengirim...";
   try {
     await addDoc(collection(db, "discussions"), { asker, topic, question, status: "pending", createdAt: serverTimestamp() });
     document.getElementById("disc-question").value = "";
-    document.getElementById("disc-feedback").textContent = "Terkirim. Menunggu tinjauan admin.";
-    toast("Pertanyaan dikirim untuk ditinjau.");
+    document.getElementById("disc-feedback").textContent = "Terkirim. Menunggu ACC admin.";
+    toast("Pertanyaan diajukan.");
   } catch (e) { toast(e.message); }
-  finally { btn.disabled = false; btn.textContent = "Kirim Pertanyaan"; }
-};
-
-// Notifikasi terpisah tegas
-let readerNotifs = JSON.parse(localStorage.getItem("aa-notifs") || "[]");
-const pushReaderNotif = (item) => { readerNotifs = [item, ...readerNotifs].slice(0, 25); localStorage.setItem("aa-notifs", JSON.stringify(readerNotifs)); renderNotifs(); };
-function renderNotifs() {
-  const items = user
-    ? queue.filter(q => q.status === "pending").map(q => ({ id: q.id, type: "queue", title: q.code || q.id, preview: q.title || "Naskah baru", unread: true }))
-    : readerNotifs.map(n => ({ id: n.postId, type: "post", title: n.title, preview: n.preview, unread: !n.read }));
-  document.getElementById("notif-dot").classList.toggle("hidden", !items.some(i => i.unread));
-  const list = document.getElementById("notif-list");
-  list.innerHTML = items.length ? items.map(i => `<div class="notif-item ${i.unread ? "unread" : ""}" data-id="${esc(i.id)}" data-type="${i.type}"><strong>${esc(i.title)}</strong> — ${esc(i.preview)}</div>`).join("") : `<div class="muted-note">Belum ada pemberitahuan.</div>`;
-  list.querySelectorAll(".notif-item").forEach(el => {
-    el.onclick = () => {
-      document.getElementById("notif-panel").classList.add("hidden");
-      if (el.dataset.type === "queue") { renderQueue(); renderDiscussionQueue(); setViewMode("queue"); }
-      else {
-        readerNotifs = readerNotifs.map(n => n.postId === el.dataset.id ? { ...n, read: true } : n);
-        localStorage.setItem("aa-notifs", JSON.stringify(readerNotifs));
-        renderNotifs();
-        const p = posts.find(x => x.id === el.dataset.id);
-        if (p) openBook(p);
-      }
-    };
-  });
-}
-document.getElementById("btn-notif").onclick = (e) => { e.stopPropagation(); renderNotifs(); document.getElementById("notif-panel").classList.toggle("hidden"); };
-document.getElementById("btn-clear-notif").onclick = () => {
-  if (!user) { readerNotifs = readerNotifs.map(n => ({ ...n, read: true })); localStorage.setItem("aa-notifs", JSON.stringify(readerNotifs)); }
-  document.getElementById("notif-panel").classList.add("hidden");
-  renderNotifs();
+  finally { btn.disabled = false; btn.textContent = "Ajukan Pertanyaan"; }
 };
 
 function closeFloatingMenu() { document.querySelectorAll(".menu-pop").forEach(m => m.remove()); openMenu = null; }
@@ -408,8 +467,7 @@ function openFloatingMenu(anchorEl, actions) {
   if (openMenu && openMenu.anchorEl === anchorEl) { closeFloatingMenu(); return; }
   closeFloatingMenu();
   const rect = anchorEl.getBoundingClientRect();
-  const pop = document.createElement("div");
-  pop.className = "menu-pop";
+  const pop = document.createElement("div"); pop.className = "menu-pop";
   pop.innerHTML = actions.map(a => `<button type="button" style="${a.danger ? "color:#b91c1c;" : ""}">${esc(a.label)}</button>`).join("");
   document.body.appendChild(pop);
   const top = Math.min(window.innerHeight - pop.offsetHeight - 10, rect.bottom + 6);
@@ -444,12 +502,12 @@ document.getElementById("btn-reset-pw").onclick = async () => {
 
 function subscribeQueue() {
   if (unsubQueue) { unsubQueue(); unsubQueue = null; }
-  if (!user) { queue = []; initialQueue = false; syncHeaderContext(); renderNotifs(); return; }
+  if (!user) { queue = []; initialQueue = false; syncHeaderContext(); renderAccNotices(); return; }
   unsubQueue = onSnapshot(collection(db, "submissions"), (snap) => {
     if (initialQueue) snap.docChanges().forEach(ch => { if (ch.type === "added" && ch.doc.data().status === "pending") toast(`Naskah baru: ${ch.doc.data().title || ch.doc.id}`); });
     initialQueue = true;
     queue = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-    syncHeaderContext(); renderNotifs();
+    syncHeaderContext(); renderAccNotices();
     if (viewMode === "queue") renderQueue();
   });
 }
@@ -497,7 +555,7 @@ onAuthStateChanged(auth, (u) => {
   document.getElementById("tab-review").classList.toggle("hidden", !u);
   if (!u && catFilter === "Tinjauan") catFilter = "Semua";
   if (!u && viewMode === "queue") setViewMode("cover");
-  syncHeaderContext(); subscribeQueue(); renderDiscussionQueue(); renderAuthorStrip(); renderTOC(); renderNotifs();
+  syncHeaderContext(); subscribeQueue(); subscribeDiscussions(); renderAuthorStrip(); renderTOC(); renderAccNotices();
   if (initialPosts) syncFromUrl();
 });
 
@@ -547,7 +605,10 @@ document.getElementById("btn-publish").onclick = async () => {
   try {
     if (editingId) await updateDoc(doc(db, "posts", editingId), payload);
     else await addDoc(collection(db, "posts"), { ...payload, views: 0, shares: 0, createdAt: serverTimestamp() });
-    if (activeSubmissionId && status === "published") await updateDoc(doc(db, "submissions", activeSubmissionId), { status: "approved", reviewNote: `Terbit di ${chapter}.` });
+    if (activeSubmissionId && status === "published") {
+      await updateDoc(doc(db, "submissions", activeSubmissionId), { status: "approved", reviewNote: `Terbit di ${chapter}.` });
+      checkAccTickets();
+    }
     editingId = null; activeSubmissionId = null; draftPaper = { style: "default", image: "" };
     mountPaperPicker(document.getElementById("editor-paper-box"), draftPaper);
     [postAuthor, postIg, postChapter, postTitle, postBody].forEach(el => el.value = "");
@@ -604,20 +665,12 @@ const getBM = () => JSON.parse(localStorage.getItem("aa-bm") || "[]");
 const lastId = localStorage.getItem("aa-last-post");
 
 onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) => {
-  if (initialPosts) {
-    snap.docChanges().forEach(ch => {
-      if (ch.type === "added") {
-        const p = { id: ch.doc.id, ...ch.doc.data() };
-        if (isPublicPost(p)) pushReaderNotif({ postId: p.id, title: p.title || p.category, preview: p.author || "Anonim", ts: Date.now(), read: false });
-      }
-    });
-  }
   posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   const pubCount = posts.filter(isPublicPost).length;
   const jilidCount = Math.max(1, Math.ceil(pubCount / CHAPTER_QUOTA));
   document.getElementById("cover-stats").textContent = `${pubCount} karya terbit • ${jilidCount} jilid`;
   document.getElementById("chapter-suggestions").innerHTML = [...new Set(posts.map(p => p.chapter).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("");
-  renderAuthorStrip(); renderTOC(); renderNotifs();
+  renderAuthorStrip(); renderTOC();
   if (!initialPosts) { initialPosts = true; if (authReady) syncFromUrl(); }
 });
 
