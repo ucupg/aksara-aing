@@ -31,37 +31,18 @@
 * { box-sizing: border-box; }
 
 html, body {
-  margin: 0;
-  padding: 0;
-  min-height: 100%;
-  overflow-x: clip;
-  touch-action: pan-y;
-  background-color: var(--bg);
-  background-image: var(--bg-grad);
-  color: var(--ink);
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  transition: background-color 0.35s, color 0.35s;
+  margin: 0; padding: 0; min-height: 100%; overflow-x: clip; touch-action: pan-y;
+  background-color: var(--bg); background-image: var(--bg-grad); color: var(--ink);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif; transition: background-color 0.35s, color 0.35s;
 }
 body.drawer-open { overflow: hidden; }
 
-.shell {
-  width: 100%;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: clamp(14px, 3vw, 28px) clamp(12px, 3vw, 22px) 72px;
-}
+.shell { width: 100%; max-width: 1080px; margin: 0 auto; padding: clamp(14px, 3vw, 28px) clamp(12px, 3vw, 22px) 72px; }
 
 .masthead {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  padding: clamp(18px, 3vw, 26px) clamp(18px, 3.5vw, 30px);
-  box-shadow: var(--shadow);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+  padding: clamp(18px, 3vw, 26px) clamp(18px, 3.5vw, 30px); box-shadow: var(--shadow);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-bottom: 16px;
 }
 
 .greeting { font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
@@ -140,13 +121,17 @@ button.ghost { border: none; background: transparent; padding: 6px 10px; color: 
 .track-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .track-row input { margin-bottom: 0; flex: 1 1 200px; }
 .ticket-card { margin-top: 12px; padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.my-box-list { display: grid; gap: 8px; margin-top: 12px; }
+.my-box-item {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+}
 .status-badge { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .status-badge.approved { background: rgba(34, 139, 87, 0.14); color: #1f7a4c; }
 .status-badge.rejected { background: rgba(185, 28, 28, 0.14); color: #b91c1c; }
 
-.queue-box { margin-bottom: 18px; padding: 14px; border-radius: 14px; background: var(--surface-soft); border: 1px solid var(--line); }
 .queue-list { display: grid; gap: 8px; }
-.queue-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.queue-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--surface-soft); border: 1px solid var(--line); }
 .queue-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .music-bar {
